@@ -1828,6 +1828,29 @@
         if (optFieldOnly) optFieldOnly.checked = true;
         if (optAll) optAll.checked = false;
 
+        // เติมรายชื่อเจ้าของแผน (#tv-import-owner) ให้เลือกชัดเจนว่าแผนนี้เป็นของใคร
+        const ownerSel = document.getElementById('tv-import-owner');
+        const orgPeople = (global.ORG && Array.isArray(global.ORG.people) && global.ORG.people.length)
+            ? global.ORG.people
+            : [
+                { name: 'นายนพฤทธิ์ น้อยเล็น', position: 'นักวิชาการส่งเสริมการเกษตรปฏิบัติการ' },
+                { name: 'นางอรอนงค์ สูญกลาง', position: 'เกษตรอำเภอ' },
+                { name: 'นางสาวหนึ่งนภา ปัจจัยโย', position: 'เจ้าพนักงานธุรการ' }
+            ];
+        const curFormOfficer = (document.getElementById('in-name-custom')?.value || document.getElementById('in-name')?.value || '').trim();
+        const defaultOwner = curFormOfficer || (orgPeople[0] && orgPeople[0].name) || parsed.officerName || '';
+        if (ownerSel) {
+            const names = orgPeople.map(function (p) { return p.name; });
+            if (defaultOwner && names.indexOf(defaultOwner) === -1) names.unshift(defaultOwner);
+            if (parsed.officerName && names.indexOf(parsed.officerName) === -1) names.push(parsed.officerName);
+            ownerSel.innerHTML = names.map(function (n) {
+                const pObj = orgPeople.find(function (x) { return x.name === n; });
+                const posLabel = pObj && pObj.position ? (' (' + pObj.position + ')') : '';
+                const sel = (n === defaultOwner) ? ' selected' : '';
+                return '<option value="' + escHtml(n) + '"' + sel + '>' + escHtml(n + posLabel) + '</option>';
+            }).join('');
+        }
+
         // เติมรายชื่อตำบลในตัวแปลงเป็นแผนตำบลของฉัน
         const tamSel = document.getElementById('tv-import-my-tambon');
         if (tamSel) {
@@ -1838,16 +1861,35 @@
                 return '<option value="' + escHtml(t.name) + '"' + sel + '>ตำบล' + escHtml(t.name) + ' (' + (t.mooCount || 10) + ' หมู่)</option>';
             }).join('');
         }
-        // ถ้าผู้เบิกที่เลือกไว้ในฟอร์มไม่ใช่คนเดียวกับในไฟล์ (เช่น แนบไฟล์แผนหัวหน้า) ให้เอาติ๊ก "เติมชื่อผู้เบิก" ออกอัตโนมัติ
-        const curOfficer = (document.getElementById('in-name')?.value || '').trim();
-        const optOfficer = document.getElementById('tv-opt-officer');
-        if (optOfficer) {
-            optOfficer.checked = !(curOfficer && parsed.officerName && curOfficer !== parsed.officerName);
-        }
+        onImportOwnerChange(defaultOwner);
 
         renderTvImportRows();
         modal.hidden = false;
         modal.removeAttribute('hidden');
+    }
+
+    function onImportOwnerChange(ownerName) {
+        if (!_pendingPlan) return;
+        const cleanName = String(ownerName || '').trim();
+        if (!cleanName) return;
+        const orgPeople = (global.ORG && Array.isArray(global.ORG.people)) ? global.ORG.people : [];
+        const pObj = orgPeople.find(function (x) { return x && x.name === cleanName; });
+        _pendingPlan.officerName = cleanName;
+        if (pObj && pObj.position) _pendingPlan.officerPosition = pObj.position;
+
+        const metaEl = document.getElementById('tv-meta-officer');
+        if (metaEl) metaEl.textContent = cleanName + (pObj && pObj.position ? (' (' + pObj.position + ')') : '');
+
+        const optOfficer = document.getElementById('tv-opt-officer');
+        if (optOfficer) optOfficer.checked = true;
+
+        // ถ้านายนพฤทธิ์ น้อยเล็น → เลือกตำบลหนองตาดใหญ่ให้อัตโนมัติ
+        const tamSel = document.getElementById('tv-import-my-tambon');
+        if (tamSel && /นพฤทธิ์/.test(cleanName)) {
+            if (Array.from(tamSel.options).some(function (o) { return o.value === 'หนองตาดใหญ่'; })) {
+                tamSel.value = 'หนองตาดใหญ่';
+            }
+        }
     }
 
     function remapImportToMyTambon() {
@@ -1858,8 +1900,8 @@
         const tamObj = (cfg.tambons || []).find(function (t) { return t && t.name === tamName; }) || { name: tamName, mooCount: 10 };
         const maxMoo = Math.max(1, parseInt(tamObj.mooCount, 10) || 10);
 
-        const optOfficer = document.getElementById('tv-opt-officer');
-        if (optOfficer) optOfficer.checked = false;
+        const ownerVal = (document.getElementById('tv-import-owner')?.value || '').trim();
+        if (ownerVal) onImportOwnerChange(ownerVal);
 
         const visitCounts = {};
         visitCounts[tamName] = {};
@@ -2223,6 +2265,7 @@
         handleTvDocxInputChange: handleTvDocxInputChange,
         openTvImportModal: openTvImportModal,
         closeTvImportModal: closeTvImportModal,
+        onImportOwnerChange: onImportOwnerChange,
         remapImportToMyTambon: remapImportToMyTambon,
         renderTvImportRows: renderTvImportRows,
         applyTvImportSelection: applyTvImportSelection,

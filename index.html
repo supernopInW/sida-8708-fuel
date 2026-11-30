@@ -6969,6 +6969,29 @@ window.ORG = {
         if (optFieldOnly) optFieldOnly.checked = true;
         if (optAll) optAll.checked = false;
 
+        // เติมรายชื่อเจ้าของแผน (#tv-import-owner) ให้เลือกชัดเจนว่าแผนนี้เป็นของใคร
+        const ownerSel = document.getElementById('tv-import-owner');
+        const orgPeople = (global.ORG && Array.isArray(global.ORG.people) && global.ORG.people.length)
+            ? global.ORG.people
+            : [
+                { name: 'นายนพฤทธิ์ น้อยเล็น', position: 'นักวิชาการส่งเสริมการเกษตรปฏิบัติการ' },
+                { name: 'นางอรอนงค์ สูญกลาง', position: 'เกษตรอำเภอ' },
+                { name: 'นางสาวหนึ่งนภา ปัจจัยโย', position: 'เจ้าพนักงานธุรการ' }
+            ];
+        const curFormOfficer = (document.getElementById('in-name-custom')?.value || document.getElementById('in-name')?.value || '').trim();
+        const defaultOwner = curFormOfficer || (orgPeople[0] && orgPeople[0].name) || parsed.officerName || '';
+        if (ownerSel) {
+            const names = orgPeople.map(function (p) { return p.name; });
+            if (defaultOwner && names.indexOf(defaultOwner) === -1) names.unshift(defaultOwner);
+            if (parsed.officerName && names.indexOf(parsed.officerName) === -1) names.push(parsed.officerName);
+            ownerSel.innerHTML = names.map(function (n) {
+                const pObj = orgPeople.find(function (x) { return x.name === n; });
+                const posLabel = pObj && pObj.position ? (' (' + pObj.position + ')') : '';
+                const sel = (n === defaultOwner) ? ' selected' : '';
+                return '<option value="' + escHtml(n) + '"' + sel + '>' + escHtml(n + posLabel) + '</option>';
+            }).join('');
+        }
+
         // เติมรายชื่อตำบลในตัวแปลงเป็นแผนตำบลของฉัน
         const tamSel = document.getElementById('tv-import-my-tambon');
         if (tamSel) {
@@ -6979,16 +7002,35 @@ window.ORG = {
                 return '<option value="' + escHtml(t.name) + '"' + sel + '>ตำบล' + escHtml(t.name) + ' (' + (t.mooCount || 10) + ' หมู่)</option>';
             }).join('');
         }
-        // ถ้าผู้เบิกที่เลือกไว้ในฟอร์มไม่ใช่คนเดียวกับในไฟล์ (เช่น แนบไฟล์แผนหัวหน้า) ให้เอาติ๊ก "เติมชื่อผู้เบิก" ออกอัตโนมัติ
-        const curOfficer = (document.getElementById('in-name')?.value || '').trim();
-        const optOfficer = document.getElementById('tv-opt-officer');
-        if (optOfficer) {
-            optOfficer.checked = !(curOfficer && parsed.officerName && curOfficer !== parsed.officerName);
-        }
+        onImportOwnerChange(defaultOwner);
 
         renderTvImportRows();
         modal.hidden = false;
         modal.removeAttribute('hidden');
+    }
+
+    function onImportOwnerChange(ownerName) {
+        if (!_pendingPlan) return;
+        const cleanName = String(ownerName || '').trim();
+        if (!cleanName) return;
+        const orgPeople = (global.ORG && Array.isArray(global.ORG.people)) ? global.ORG.people : [];
+        const pObj = orgPeople.find(function (x) { return x && x.name === cleanName; });
+        _pendingPlan.officerName = cleanName;
+        if (pObj && pObj.position) _pendingPlan.officerPosition = pObj.position;
+
+        const metaEl = document.getElementById('tv-meta-officer');
+        if (metaEl) metaEl.textContent = cleanName + (pObj && pObj.position ? (' (' + pObj.position + ')') : '');
+
+        const optOfficer = document.getElementById('tv-opt-officer');
+        if (optOfficer) optOfficer.checked = true;
+
+        // ถ้านายนพฤทธิ์ น้อยเล็น → เลือกตำบลหนองตาดใหญ่ให้อัตโนมัติ
+        const tamSel = document.getElementById('tv-import-my-tambon');
+        if (tamSel && /นพฤทธิ์/.test(cleanName)) {
+            if (Array.from(tamSel.options).some(function (o) { return o.value === 'หนองตาดใหญ่'; })) {
+                tamSel.value = 'หนองตาดใหญ่';
+            }
+        }
     }
 
     function remapImportToMyTambon() {
@@ -6999,8 +7041,8 @@ window.ORG = {
         const tamObj = (cfg.tambons || []).find(function (t) { return t && t.name === tamName; }) || { name: tamName, mooCount: 10 };
         const maxMoo = Math.max(1, parseInt(tamObj.mooCount, 10) || 10);
 
-        const optOfficer = document.getElementById('tv-opt-officer');
-        if (optOfficer) optOfficer.checked = false;
+        const ownerVal = (document.getElementById('tv-import-owner')?.value || '').trim();
+        if (ownerVal) onImportOwnerChange(ownerVal);
 
         const visitCounts = {};
         visitCounts[tamName] = {};
@@ -7364,6 +7406,7 @@ window.ORG = {
         handleTvDocxInputChange: handleTvDocxInputChange,
         openTvImportModal: openTvImportModal,
         closeTvImportModal: closeTvImportModal,
+        onImportOwnerChange: onImportOwnerChange,
         remapImportToMyTambon: remapImportToMyTambon,
         renderTvImportRows: renderTvImportRows,
         applyTvImportSelection: applyTvImportSelection,
@@ -21519,11 +21562,17 @@ const ORG = window.ORG || {};
                 </div>
             </div>
 
-            <div id="tv-import-tambon-bar" class="p-2.5 rounded-lg border border-violet-300 bg-violet-50/95 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div class="text-violet-950 font-semibold">🎯 แปลงเป็นแผนตำบลของฉัน <span class="font-normal text-[11px] text-violet-800">(ใช้กิจกรรมจากไฟล์นี้ แต่สุ่มหมู่บ้านในตำบลตัวเองตามเงื่อนไขจริง + ไม่ทับชื่อผู้เบิก)</span></div>
-                <div class="flex flex-wrap items-center gap-1.5">
-                    <select id="tv-import-my-tambon" class="border border-violet-300 bg-white rounded px-2 py-1 text-xs font-semibold text-violet-950 outline-none"></select>
-                    <button type="button" onclick="window.__tvDoh?.remapImportToMyTambon?.()" class="px-2.5 py-1 rounded bg-violet-700 hover:bg-violet-800 text-white text-xs font-semibold shadow-sm">🎲 แปลงเป็นตำบลฉัน</button>
+            <div id="tv-import-tambon-bar" class="p-2.5 rounded-lg border border-violet-300 bg-violet-50/95 space-y-2 text-xs">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="text-violet-950 font-semibold">👤 แผนนี้ทำให้ใคร? <span class="font-normal text-[11px] text-violet-800">(เลือกเจ้าของแผนที่จะนำไปลง 8708 / บก.111 / T&amp;V)</span></div>
+                    <select id="tv-import-owner" onchange="window.__tvDoh?.onImportOwnerChange?.(this.value)" class="border border-violet-400 bg-white rounded px-2 py-1 text-xs font-bold text-violet-950 outline-none min-w-[200px]"></select>
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-violet-200/80">
+                    <div class="text-violet-950 font-semibold">🎯 พื้นที่ตำบลรับผิดชอบ <span class="font-normal text-[11px] text-violet-800">(ใช้กิจกรรมจากไฟล์หัวหน้า แต่สุ่มหมู่บ้านในตำบลตัวเองตามเงื่อนไขจริง)</span></div>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <select id="tv-import-my-tambon" class="border border-violet-300 bg-white rounded px-2 py-1 text-xs font-semibold text-violet-950 outline-none"></select>
+                        <button type="button" onclick="window.__tvDoh?.remapImportToMyTambon?.()" class="px-2.5 py-1 rounded bg-violet-700 hover:bg-violet-800 text-white text-xs font-semibold shadow-sm">🎲 แปลงเป็นตำบลฉัน</button>
+                    </div>
                 </div>
             </div>
 
