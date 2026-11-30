@@ -6319,13 +6319,359 @@ window.ORG = {
         return rows;
     }
 
+    /**
+     * ตัวอ่านไฟล์ Excel รุ่นเก่าแบบไบนารี .xls (OLE2 / BIFF8) แบบออฟไลน์ 100% ไม่พึ่งไลบรารีภายนอก
+     * รองรับภาษาไทย (UTF-16LE + CONTINUE ใน SST) และอ่านครบทุกชีตในไฟล์เดียว
+     */
+    function isOle2BinaryXls(bytes) {
+        return bytes && bytes.length >= 8 &&
+            bytes[0] === 0xd0 && bytes[1] === 0xcf && bytes[2] === 0x11 && bytes[3] === 0xe0 &&
+            bytes[4] === 0xa1 && bytes[5] === 0xb1 && bytes[6] === 0x1a && bytes[7] === 0xe1;
+    }
+
+    function decodeBiffRkNumber(rk) {
+        const isInt = !!(rk & 2);
+        const div100 = !!(rk & 1);
+        let val;
+        if (isInt) {
+            val = (rk >> 2);
+        } else {
+            const buf = new ArrayBuffer(8);
+            const dv = new DataView(buf);
+            dv.setUint32(0, 0, true);
+            dv.setUint32(4, (rk & 0xfffffffc) >>> 0, true);
+            val = dv.getFloat64(0, true);
+        }
+        return div100 ? (val / 100) : val;
+    }
+
+    function extractOle2WorkbookStream(bytes) {
+        const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+        const secShift = dv.getUint16(30, true);
+        const miniShift = dv.getUint16(32, true);
+        const secSize = 1 << secShift;
+        const miniSecSize = 1 << miniShift;
+        const firstDirSec = dv.getInt32(48, true);
+        const miniCutoff = dv.getUint32(56, true);
+        const firstMiniFatSec = dv.getInt32(60, true);
+        let difatSec = dv.getInt32(68, true);
+        const numDifat = dv.getUint32(72, true);
+
+        const secOff = (s) => (s + 1) * secSize;
+        const fatSectors = [];
+        for (let i = 0; i < 109; i++) {
+            const s = dv.getInt32(76 + i * 4, true);
+            if (s >= 0) fatSectors.push(s);
+        }
+        let dStep = 0;
+        while (difatSec >= 0 && dStep < numDifat + 2) {
+            const off = secOff(difatSec);
+            if (off + secSize > bytes.length) break;
+            const entriesPerSec = (secSize >> 2) - 1;
+            for (let i = 0; i < entriesPerSec; i++) {
+                const s = dv.getInt32(off + i * 4, true);
+                if (s >= 0) fatSectors.push(s);
+            }
+            difatSec = dv.getInt32(off + entriesPerSec * 4, true);
+            dStep++;
+        }
+
+        const fat = [];
+        fatSectors.forEach(function (fs) {
+            const off = secOff(fs);
+            if (off + secSize > bytes.length) return;
+            for (let i = 0; i < secSize; i += 4) fat.push(dv.getInt32(off + i, true));
+        });
+
+        const readChain = function (startSec, maxBytes) {
+            const chunks = [];
+            let cur = startSec, total = 0, guard = 0;
+            while (cur >= 0 && cur < fat.length && guard < 200000) {
+                const off = secOff(cur);
+                if (off < 0 || off >= bytes.length) break;
+                const end = Math.min(off + secSize, bytes.length);
+                chunks.push(bytes.subarray(off, end));
+                total += (end - off);
+                if (maxBytes && total >= maxBytes) break;
+                cur = fat[cur];
+                guard++;
+            }
+            const out = new Uint8Array(maxBytes ? Math.min(total, maxBytes) : total);
+            let pos = 0;
+            for (let i = 0; i < chunks.length && pos < out.length; i++) {
+                const len = Math.min(chunks[i].length, out.length - pos);
+                out.set(chunks[i].subarray(0, len), pos);
+                pos += len;
+            }
+            return out;
+        };
+
+        const dirBytes = readChain(firstDirSec, 0);
+        const dirDv = new DataView(dirBytes.buffer, dirBytes.byteOffset, dirBytes.byteLength);
+        let rootStart = -1, rootSize = 0;
+        let wbEntry = null;
+
+        for (let off = 0; off + 128 <= dirBytes.length; off += 128) {
+            const nameLen = dirDv.getUint16(off + 64, true);
+            const objType = dirBytes[off + 66];
+            if (objType === 0 || nameLen < 2 || nameLen > 64) continue;
+            let name = '';
+            for (let j = 0; j < nameLen - 2; j += 2) {
+                name += String.fromCharCode(dirDv.getUint16(off + j, true));
+            }
+            const startSec = dirDv.getInt32(off + 116, true);
+            const size = dirDv.getUint32(off + 120, true);
+            if (objType === 5) { rootStart = startSec; rootSize = size; }
+            if (/^(workbook|book)$/i.test(name)) {
+                wbEntry = { startSec: startSec, size: size };
+            }
+        }
+        if (!wbEntry) throw new Error('ไม่พบสตรีม Workbook ในไฟล์ .xls');
+
+        if (wbEntry.size >= miniCutoff || firstMiniFatSec < 0 || rootStart < 0) {
+            return readChain(wbEntry.startSec, wbEntry.size);
+        }
+        // อ่านจาก MiniStream กรณีไฟล์เล็กกว่า miniCutoff
+        const miniStream = readChain(rootStart, rootSize);
+        const miniFatBytes = readChain(firstMiniFatSec, 0);
+        const mfDv = new DataView(miniFatBytes.buffer, miniFatBytes.byteOffset, miniFatBytes.byteLength);
+        const miniFat = [];
+        for (let i = 0; i + 4 <= miniFatBytes.length; i += 4) miniFat.push(mfDv.getInt32(i, true));
+        const out = new Uint8Array(wbEntry.size);
+        let cur = wbEntry.startSec, pos = 0, guard = 0;
+        while (cur >= 0 && cur < miniFat.length && pos < out.length && guard < 100000) {
+            const off = cur * miniSecSize;
+            const len = Math.min(miniSecSize, out.length - pos, Math.max(0, miniStream.length - off));
+            if (len <= 0) break;
+            out.set(miniStream.subarray(off, off + len), pos);
+            pos += len;
+            cur = miniFat[cur];
+            guard++;
+        }
+        return out;
+    }
+
+    function parseBiff8Sst(chunks) {
+        let ci = 0, pos = 8; // ข้าม cstTotal (4) + cstUnique (4)
+        const totalUnique = chunks.length && chunks[0].length >= 8
+            ? new DataView(chunks[0].buffer, chunks[0].byteOffset, chunks[0].byteLength).getUint32(4, true)
+            : 0;
+        const advanceChunk = function () { ci++; pos = 0; return ci < chunks.length; };
+        const readU8 = function () {
+            while (ci < chunks.length && pos >= chunks[ci].length) advanceChunk();
+            if (ci >= chunks.length) return 0;
+            return chunks[ci][pos++];
+        };
+        const readU16 = function () { const a = readU8(); const b = readU8(); return a | (b << 8); };
+        const readU32 = function () { const a = readU16(); const b = readU16(); return (a | (b << 16)) >>> 0; };
+        const skipBytes = function (n) {
+            let rem = n;
+            while (rem > 0 && ci < chunks.length) {
+                const avail = chunks[ci].length - pos;
+                if (avail <= 0) { advanceChunk(); continue; }
+                const take = Math.min(avail, rem);
+                pos += take;
+                rem -= take;
+            }
+        };
+
+        const strings = [];
+        for (let s = 0; s < totalUnique && ci < chunks.length; s++) {
+            const cch = readU16();
+            const flags = readU8();
+            let isUtf16 = !!(flags & 0x01);
+            const hasExt = !!(flags & 0x04);
+            const hasRich = !!(flags & 0x08);
+            const cRun = hasRich ? readU16() : 0;
+            const cbExt = hasExt ? readU32() : 0;
+
+            let str = '';
+            let rem = cch;
+            while (rem > 0 && ci < chunks.length) {
+                if (pos >= chunks[ci].length) {
+                    if (!advanceChunk()) break;
+                    // ข้ามขอบ CONTINUE กลางสตริง: ไบต์แรกของ CONTINUE คือ flag บอก 8-bit หรือ UTF-16LE
+                    if (pos < chunks[ci].length) {
+                        isUtf16 = !!(chunks[ci][pos++] & 0x01);
+                    }
+                    continue;
+                }
+                if (isUtf16) {
+                    if (pos + 1 < chunks[ci].length) {
+                        const code = chunks[ci][pos] | (chunks[ci][pos + 1] << 8);
+                        pos += 2;
+                        str += String.fromCharCode(code);
+                        rem--;
+                    } else {
+                        if (!advanceChunk()) break;
+                        if (pos < chunks[ci].length) isUtf16 = !!(chunks[ci][pos++] & 0x01);
+                    }
+                } else {
+                    const b = chunks[ci][pos++];
+                    str += String.fromCharCode(b);
+                    rem--;
+                }
+            }
+            if (cRun > 0) skipBytes(cRun * 4);
+            if (cbExt > 0) skipBytes(cbExt);
+            strings.push(str.replace(/\s+/g, ' ').trim());
+        }
+        return strings;
+    }
+
+    function parseBinaryXlsToGrids(arrayBuffer) {
+        const bytes = new Uint8Array(arrayBuffer);
+        const wb = extractOle2WorkbookStream(bytes);
+        const dv = new DataView(wb.buffer, wb.byteOffset, wb.byteLength);
+
+        let sst = [];
+        const grids = [];
+        let inSheet = false;
+        let sheetRows = {};
+        let lastFormulaPos = null;
+
+        const setCell = function (r, c, val) {
+            if (r < 0 || c < 0 || c > 80) return;
+            if (!sheetRows[r]) sheetRows[r] = [];
+            sheetRows[r][c] = String(val == null ? '' : val).replace(/\s+/g, ' ').trim();
+        };
+
+        let pos = 0;
+        while (pos + 4 <= wb.length) {
+            const recType = dv.getUint16(pos, true);
+            const recLen = dv.getUint16(pos + 2, true);
+            const dataStart = pos + 4;
+            const dataEnd = Math.min(dataStart + recLen, wb.length);
+            pos = dataEnd;
+
+            if (recType === 0x00fc) {
+                // SST + any immediately following CONTINUE (0x003C) records
+                const sstChunks = [wb.subarray(dataStart, dataEnd)];
+                while (pos + 4 <= wb.length && dv.getUint16(pos, true) === 0x003c) {
+                    const cLen = dv.getUint16(pos + 2, true);
+                    const cStart = pos + 4;
+                    const cEnd = Math.min(cStart + cLen, wb.length);
+                    sstChunks.push(wb.subarray(cStart, cEnd));
+                    pos = cEnd;
+                }
+                sst = parseBiff8Sst(sstChunks);
+                continue;
+            }
+
+            if (recType === 0x0809 && recLen >= 4) {
+                const subType = dv.getUint16(dataStart + 2, true);
+                if (subType === 0x0010) {
+                    inSheet = true;
+                    sheetRows = {};
+                    lastFormulaPos = null;
+                } else {
+                    inSheet = false;
+                }
+                continue;
+            }
+
+            if (recType === 0x000a) {
+                if (inSheet) {
+                    const rowNums = Object.keys(sheetRows).map(Number).sort(function (a, b) { return a - b; });
+                    const rowsArr = rowNums.map(function (rn) {
+                        return sheetRows[rn].map(function (x) { return x || ''; });
+                    }).filter(function (r) { return r.some(Boolean); });
+                    if (rowsArr.length) grids.push(rowsArr);
+                }
+                inSheet = false;
+                lastFormulaPos = null;
+                continue;
+            }
+
+            if (!inSheet) continue;
+
+            if (recType === 0x00fd && recLen >= 10) {
+                // LABELSST
+                const r = dv.getUint16(dataStart, true);
+                const c = dv.getUint16(dataStart + 2, true);
+                const idx = dv.getUint32(dataStart + 6, true);
+                if (sst[idx] != null) setCell(r, c, sst[idx]);
+            } else if (recType === 0x0204 && recLen >= 9) {
+                // LABEL
+                const r = dv.getUint16(dataStart, true);
+                const c = dv.getUint16(dataStart + 2, true);
+                const cch = dv.getUint16(dataStart + 6, true);
+                const isU16 = !!(wb[dataStart + 8] & 0x01);
+                let s = '';
+                if (isU16) {
+                    for (let i = 0; i < cch && dataStart + 9 + i * 2 + 1 < dataEnd; i++) {
+                        s += String.fromCharCode(dv.getUint16(dataStart + 9 + i * 2, true));
+                    }
+                } else {
+                    for (let i = 0; i < cch && dataStart + 9 + i < dataEnd; i++) {
+                        s += String.fromCharCode(wb[dataStart + 9 + i]);
+                    }
+                }
+                setCell(r, c, s);
+            } else if (recType === 0x0203 && recLen >= 14) {
+                // NUMBER
+                const r = dv.getUint16(dataStart, true);
+                const c = dv.getUint16(dataStart + 2, true);
+                const num = dv.getFloat64(dataStart + 6, true);
+                setCell(r, c, String(num));
+            } else if (recType === 0x027e && recLen >= 10) {
+                // RK
+                const r = dv.getUint16(dataStart, true);
+                const c = dv.getUint16(dataStart + 2, true);
+                const rk = dv.getUint32(dataStart + 6, true);
+                setCell(r, c, String(decodeBiffRkNumber(rk)));
+            } else if (recType === 0x00bd && recLen >= 6) {
+                // MULRK
+                const r = dv.getUint16(dataStart, true);
+                const firstCol = dv.getUint16(dataStart + 2, true);
+                const lastCol = dv.getUint16(dataEnd - 2, true);
+                const count = lastCol - firstCol + 1;
+                for (let i = 0; i < count && dataStart + 4 + i * 6 + 6 <= dataEnd - 2; i++) {
+                    const rk = dv.getUint32(dataStart + 4 + i * 6 + 2, true);
+                    setCell(r, firstCol + i, String(decodeBiffRkNumber(rk)));
+                }
+            } else if (recType === 0x0006 && recLen >= 14) {
+                // FORMULA
+                const r = dv.getUint16(dataStart, true);
+                const c = dv.getUint16(dataStart + 2, true);
+                if (wb[dataStart + 12] === 0xff && wb[dataStart + 13] === 0xff) {
+                    if (wb[dataStart + 6] === 0) lastFormulaPos = { r: r, c: c };
+                } else {
+                    const num = dv.getFloat64(dataStart + 6, true);
+                    if (Number.isFinite(num)) setCell(r, c, String(num));
+                }
+            } else if (recType === 0x0207 && lastFormulaPos && recLen >= 3) {
+                // STRING (formula string result)
+                const cch = dv.getUint16(dataStart, true);
+                const isU16 = !!(wb[dataStart + 2] & 0x01);
+                let s = '';
+                if (isU16) {
+                    for (let i = 0; i < cch && dataStart + 3 + i * 2 + 1 < dataEnd; i++) {
+                        s += String.fromCharCode(dv.getUint16(dataStart + 3 + i * 2, true));
+                    }
+                } else {
+                    for (let i = 0; i < cch && dataStart + 3 + i < dataEnd; i++) {
+                        s += String.fromCharCode(wb[dataStart + 3 + i]);
+                    }
+                }
+                setCell(lastFormulaPos.r, lastFormulaPos.c, s);
+                lastFormulaPos = null;
+            }
+        }
+        return grids;
+    }
+
     async function parseExcelPlanArrayBuffer(arrayBuffer, fileName) {
         const bytes = new Uint8Array(arrayBuffer);
         const isZip = bytes.length >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04;
+        const isOle2 = isOle2BinaryXls(bytes);
         const lowerName = String(fileName || '').toLowerCase();
         let grid = [];
 
-        if (isZip) {
+        if (isOle2) {
+            const biffGrids = parseBinaryXlsToGrids(arrayBuffer);
+            biffGrids.forEach(function (g) { g.forEach(function (r) { grid.push(r); }); });
+        } else if (isZip) {
             // .xlsx (OOXML ZIP) — อ่านครบทุกชีต (กันชีตแรกเป็นแบบตอบรับ/ใบปะหน้า แล้วแผน Visit.1 อยู่ชีตถัดไป)
             const xmlFiles = await unzipXmlFiles(arrayBuffer);
             const parser = new DOMParser();
@@ -8586,9 +8932,12 @@ window.ORG = {
             const buf = await file.arrayBuffer();
             const bytes = new Uint8Array(buf);
             const isZip = bytes.length >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04;
+            const isOle2 = isOle2BinaryXls(bytes);
             const grids = [];
 
-            if (isZip) {
+            if (isOle2) {
+                parseBinaryXlsToGrids(buf).forEach(function (g) { if (g.length) grids.push(g); });
+            } else if (isZip) {
                 const xmlFiles = await unzipXmlFiles(buf);
                 const parser = new DOMParser();
                 const sharedStrings = [];
