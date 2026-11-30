@@ -5061,6 +5061,13 @@
     function resolveSidaLockedPlace(actText, detText, tambonName, seed, randomMode, visitCounts) {
         const cfg = getActiveOrgConfig();
         if (!cfg || !cfg.isSida) return null;
+        if (global.__sidaRustWasm && global.__sidaRustWasm.isActive()) {
+            try {
+                const effSeed = randomMode ? Math.floor(Math.random() * 1000000) : Math.abs(seed || 0);
+                const r = global.__sidaRustWasm.resolveSidaPlace(actText, detText, tambonName, effSeed, visitCounts);
+                if (r !== undefined) return r;
+            } catch (e) { /* fallback to JS */ }
+        }
         const txt = (String(actText || '') + ' ' + String(detText || '')).toLowerCase();
 
         // 1) เงื่อนไขระดับอำเภอสีดา (ข้ามตำบล — ล็อกจุดจริง)
