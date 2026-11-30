@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>คู่มือการใช้งานระบบแบบ 8708 + บก.111 + แผนและรายงานผล T&amp;V (ฉบับสมบูรณ์)</title>
+<style>
+  @page { size: A4; margin: 16mm 16mm 18mm 16mm; }
+  :root {
+    --primary: #0f766e;
+    --primary-soft: #f0fdfa;
+    --indigo: #4338ca;
+    --indigo-soft: #eef2ff;
+    --amber: #b45309;
+    --amber-soft: #fffbeb;
+    --rose: #be123c;
+    --rose-soft: #fff1f2;
+    --slate: #1e293b;
+    --muted: #475569;
+    --border: #cbd5e1;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: 'Sarabun', 'TH SarabunPSK', 'TH Sarabun New', 'Tahoma', 'Segoe UI', sans-serif;
+    color: var(--slate);
+    background: #f1f5f9;
+    margin: 0;
+    padding: 0;
+    line-height: 1.65;
+    font-size: 16px;
+  }
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: #0f766e;
+    color: #fff;
+    padding: 10px 20px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.15);
+  }
+  .topbar-title { font-weight: 700; font-size: 16px; }
+  .topbar-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 7px 14px; border-radius: 8px; font-weight: 700; font-size: 14px;
+    text-decoration: none; border: none; cursor: pointer; font-family: inherit;
+  }
+  .btn-white { background: #fff; color: #0f766e; }
+  .btn-white:hover { background: #f0fdfa; }
+  .btn-amber { background: #f59e0b; color: #fff; }
+  .btn-amber:hover { background: #d97706; }
+
+  .container {
+    max-width: 920px;
+    margin: 24px auto 48px;
+    background: #fff;
+    border-radius: 14px;
+    box-shadow: 0 6px 24px rgba(15, 23, 42, 0.08);
+    padding: 36px 42px;
+  }
+  .hero {
+    border-bottom: 3px solid var(--primary);
+    padding-bottom: 18px;
+    margin-bottom: 24px;
+  }
+  .hero h1 {
+    margin: 0 0 8px;
+    font-size: 26px;
+    color: #0f172a;
+    line-height: 1.3;
+  }
+  .hero p { margin: 0; color: var(--muted); font-size: 15.5px; }
+  .toc {
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 22px;
+    margin-bottom: 26px;
+  }
+  .toc h2 { margin: 0 0 8px; font-size: 17px; color: var(--primary); border: none; padding: 0; }
+  .toc ul { margin: 0; padding-left: 20px; columns: 2; gap: 24px; }
+  .toc li { margin: 4px 0; }
+  .toc a { color: #0369a1; text-decoration: none; font-weight: 600; }
+  .toc a:hover { text-decoration: underline; }
+
+  h2 {
+    margin-top: 32px;
+    margin-bottom: 12px;
+    font-size: 21px;
+    color: var(--primary);
+    border-left: 5px solid var(--primary);
+    padding-left: 12px;
+    page-break-after: avoid;
+  }
+  h3 {
+    margin-top: 20px;
+    margin-bottom: 8px;
+    font-size: 17.5px;
+    color: #0f172a;
+    page-break-after: avoid;
+  }
+  p { margin: 8px 0; }
+  ol, ul { margin: 8px 0 12px; padding-left: 24px; }
+  li { margin: 5px 0; }
+  code {
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    border-radius: 5px;
+    padding: 1px 6px;
+    font-family: Consolas, monospace;
+    font-size: 0.92em;
+    color: #0f172a;
+  }
+  .kbd {
+    display: inline-block;
+    background: #f8fafc;
+    border: 1px solid #94a3b8;
+    border-bottom-width: 2px;
+    border-radius: 5px;
+    padding: 0 7px;
+    font-weight: 700;
+    font-size: 0.9em;
+    color: #0f172a;
+  }
+  .pill {
+    display: inline-block;
+    padding: 1px 9px;
+    border-radius: 999px;
+    font-size: 0.9em;
+    font-weight: 700;
+    background: var(--primary-soft);
+    color: var(--primary);
+    border: 1px solid #99f6e4;
+  }
+  .box {
+    border-radius: 10px;
+    padding: 14px 18px;
+    margin: 14px 0;
+    border-left: 5px solid;
+    page-break-inside: avoid;
+  }
+  .box-tip { background: var(--primary-soft); border-color: var(--primary); }
+  .box-info { background: var(--indigo-soft); border-color: var(--indigo); }
+  .box-warn { background: var(--amber-soft); border-color: var(--amber); }
+  .box-danger { background: var(--rose-soft); border-color: var(--rose); }
+  .box-title { font-weight: 700; margin-bottom: 4px; font-size: 15.5px; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 14px 0 18px;
+    font-size: 15px;
+  }
+  th, td {
+    border: 1px solid #cbd5e1;
+    padding: 9px 12px;
+    text-align: left;
+    vertical-align: top;
+  }
+  th { background: #f1f5f9; font-weight: 700; color: #0f172a; }
+  tr:nth-child(even) td { background: #fafcff; }
+
+  .flow {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 10px;
+    margin: 16px 0;
+  }
+  .flow-step {
+    background: #f8fafc;
+    border: 1.5px solid #99f6e4;
+    border-radius: 10px;
+    padding: 12px;
+    position: relative;
+  }
+  .flow-num {
+    display: inline-block;
+    background: var(--primary);
+    color: #fff;
+    font-weight: 700;
+    font-size: 12px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    margin-bottom: 6px;
+  }
+  .flow-step b { display: block; color: #0f172a; margin-bottom: 4px; font-size: 15px; }
+  .flow-step span { font-size: 13.5px; color: var(--muted); line-height: 1.45; display: block; }
+
+  .card-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 14px;
+    margin: 14px 0;
+  }
+  .card {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    background: #fff;
+    page-break-inside: avoid;
+  }
+  .card h4 { margin: 0 0 6px; color: var(--indigo); font-size: 16px; }
+
+  @media (max-width: 680px) {
+    .container { padding: 20px 16px; margin: 10px; }
+    .toc ul { columns: 1; }
+  }
+  @media print {
+    body { background: #fff; font-size: 14px; }
+    .topbar { display: none !important; }
+    .container { box-shadow: none; margin: 0; padding: 0; max-width: 100%; }
+    a { color: #0f172a; text-decoration: none; }
+    h2 { page-break-before: auto; }
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-title">📘 คู่มือการใช้งานระบบแบบ 8708 + บก.111 + แผนและรายงานผล T&amp;V</div>
+  <div class="topbar-actions">
+    <a class="btn btn-white" href="./index.html">🚀 เปิดระบบแบบ 8708</a>
+    <button type="button" class="btn btn-amber" onclick="window.print()">🖨️ พิมพ์ / บันทึก PDF</button>
+  </div>
+</div>
+
+<div class="container">
+  <div class="hero">
+    <h1>📘 คู่มือการใช้งานระบบแบบ 8708 + บก.111 + แผนและรายงานผล T&amp;V (ฉบับสมบูรณ์)</h1>
+    <p>สำหรับเจ้าหน้าที่ส่งเสริมการเกษตร เจ้าพนักงานธุรการ และเกษตรอำเภอ — <b>รองรับทั้งสำนักงานเกษตรอำเภอสีดา และสำนักงานเกษตรอำเภออื่นทั่วประเทศครบ 77 จังหวัด</b></p>
+  </div>
+
+  <div class="box box-tip">
+    <div class="box-title">🌐 ช่องทางเข้าใช้งานและรหัสผ่าน</div>
+    <ul>
+      <li><b>เข้าใช้งานออนไลน์:</b> <a href="https://supernopinw.github.io/sida-8708-fuel/" target="_blank">https://supernopinw.github.io/sida-8708-fuel/</a> (แนะนำใช้ <b>Google Chrome</b> หรือ <b>Microsoft Edge</b> บนคอมพิวเตอร์)</li>
+      <li><b>เข้าใช้งานออฟไลน์ (ไม่ต้องมีเน็ต):</b> ดับเบิลคลิกเปิดไฟล์ <code>sida_8708_fuel_integrated.html</code></li>
+      <li><b>รหัสผ่านสำหรับอำเภออื่นทั่วประเทศ (77 จังหวัด):</b> <span class="pill">112233</span> <i>(สำหรับ สนง.เกษตรอำเภอสีดา ใช้รหัสเฉพาะของสำนักงาน)</i></li>
+    </ul>
+  </div>
+
+  <div class="toc">
+    <h2>📑 สารบัญ</h2>
+    <ul>
+      <li><a href="#overview">ภาพรวมขั้นตอนการทำงาน (8 ขั้น)</a></li>
+      <li><a href="#ch1">บทที่ 1: การเข้าสู่ระบบ &amp; ตั้งค่าอำเภอ (สีดา / ทั่วประเทศ)</a></li>
+      <li><a href="#ch2">บทที่ 2: การสร้างแผน T&amp;V (3 วิธีจากจุดเดียว)</a></li>
+      <li><a href="#ch3">บทที่ 3: แก้ไขแผน, ติดตั้งส่วนเสริม &amp; ส่งแผนเข้าเว็บ T&amp;V</a></li>
+      <li><a href="#ch4">บทที่ 4: ทำใบเบิก 8708 + บก.111 + หน้างบ + แผนที่ DOH</a></li>
+      <li><a href="#ch5">บทที่ 5: ทำรายงานผลการปฏิบัติงาน T&amp;V ประจำเดือน</a></li>
+      <li><a href="#ch6">บทที่ 6: บันทึกงาน, สำรองข้อมูล &amp; ใช้งานออฟไลน์</a></li>
+      <li><a href="#ch7">บทที่ 7: คำถามที่พบบ่อย (FAQ) &amp; แก้ปัญหาเบื้องต้น</a></li>
+    </ul>
+  </div>
+
+  <h2 id="overview">🧭 ภาพรวมขั้นตอนการทำงานตั้งแต่ต้นจนจบ</h2>
+  <div class="flow">
+    <div class="flow-step"><span class="flow-num">ขั้นที่ 1</span><b>เข้าสู่ระบบ + เลือกอำเภอ</b><span>สีดา หรือ อำเภออื่น (รหัส 112233) ครบ 77 จังหวัด</span></div>
+    <div class="flow-step"><span class="flow-num">ขั้นที่ 2</span><b>เลือกชื่อเจ้าของแผน</b><span>เลือกที่กล่อง 🎯 ศูนย์กลาง T&amp;V ด้านบนสุด</span></div>
+    <div class="flow-step"><span class="flow-num">ขั้นที่ 3</span><b>สร้าง / นำเข้าแผน T&amp;V</b><span>สร้างอัตโนมัติ, แนบไฟล์ Word/Excel หรืออิงแผนหัวหน้า</span></div>
+    <div class="flow-step"><span class="flow-num">ขั้นที่ 4</span><b>ส่งแผนเข้าเว็บ T&amp;V</b><span>กด 🚀 ให้บอทกรอกและกด "บันทึกชั่วคราว" ให้อัตโนมัติ</span></div>
+    <div class="flow-step"><span class="flow-num">ขั้นที่ 5</span><b>ซิงก์เข้าตัวเบิก 8708</b><span>ดึงวันออกพื้นที่เข้าใบเบิก รวมวันซ้ำให้อัตโนมัติ</span></div>
+    <div class="flow-step"><span class="flow-num">ขั้นที่ 6</span><b>หาระยะทาง + แผนที่ DOH</b><span>ปัดกม.ลงตามระเบียบ × 4 บาท/กม. แนบรูปแผนที่ DOH</span></div>
+    <div class="flow-step"><span class="flow-num">ขั้นที่ 7</span><b>ตรวจลายเซ็น &amp; พิมพ์/PDF</b><span>ออกเอกสาร 8708 + บก.111 + หน้างบ + แผนที่ครบชุด</span></div>
+    <div class="flow-step"><span class="flow-num">ขั้นที่ 8</span><b>ทำรายงานผล T&amp;V สิ้นเดือน</b><span>เปิดแท็บ 📋 รายงานผล ติ๊กผล + ส่งออก Word/Excel/PDF</span></div>
+  </div>
+
+  <h2 id="ch1">บทที่ 1: การเข้าสู่ระบบและการตั้งค่าพื้นที่</h2>
+  <div class="card-grid">
+    <div class="card">
+      <h4>🟢 กรณี ก: สำนักงานเกษตรอำเภอสีดา</h4>
+      <ol>
+        <li>เลือกแท็บ <b>อำเภอสีดา</b> กรอกรหัสผ่านของสำนักงาน แล้วกด <b>🔓 เข้าสู่ระบบ (อำเภอสีดา)</b></li>
+        <li>หากหน้าจอขึ้นตัวช่วยกรอกทีละขั้น (Wizard) กด <b>⏭️ ข้ามไปหน้าหลัก / แผน T&amp;V</b> ได้ทันที</li>
+        <li>เลือกชื่อของท่านที่ช่อง <b>🎯 ศูนย์กลาง T&amp;V · 👤 ทำให้ใคร:</b> ระบบจะผูกตำแหน่ง ตำบลรับผิดชอบ และผู้ลงนามให้อัตโนมัติ</li>
+      </ol>
+      <p style="font-size:14px;color:#475569;">
+        • <b>นพฤทธิ์:</b> ต.หนองตาดใหญ่ · <b>จักกฤษณ์:</b> ต.โนนประดู่+ต.โพนทอง<br>
+        • <b>ศุภลักษณ์:</b> ต.สีดา · <b>เบญญาภา:</b> ต.สามเมือง<br>
+        • <b>เกษตรอำเภอ (อรอนงค์):</b> ทุกตำบล + ลายเซ็นขวาสลับเป็น <b>นายอำเภอสีดา</b> อัตโนมัติ<br>
+        • <b>ธุรการ (หนึ่งนภา):</b> ตั้งเบี้ยเลี้ยง 0 บาท สำหรับลงแผน/รายงานผล T&amp;V อย่างเดียว
+      </p>
+    </div>
+    <div class="card">
+      <h4>🔵 กรณี ข: อำเภออื่นทั่วประเทศ (77 จังหวัด)</h4>
+      <ol>
+        <li>คลิกสลับไปที่แท็บ <b>อำเภออื่น</b></li>
+        <li>เลือก <b>จังหวัด → อำเภอ/เขต → ตำบลที่ตั้งสำนักงาน</b> (หรือให้ระบบตรวจจับตำแหน่งอัตโนมัติ)</li>
+        <li>กรอกรหัสผ่าน <code>112233</code> แล้วกด <b>🔓 เข้าสู่ระบบ (อำเภออื่น)</b></li>
+        <li>ระบบจะเปลี่ยนชื่อสำนักงาน, ช่องเรียนผู้ว่าราชการจังหวัด และรายชื่อตำบลทั้งหมดเป็นอำเภอของท่านอัตโนมัติ</li>
+        <li><b>ตั้งชื่อครั้งแรก (ทำครั้งเดียว):</b> พิมพ์ชื่อ-สกุลผู้เบิก + ตำแหน่ง + ทะเบียนรถในการ์ด <b>👤 ผู้เดินทาง</b> และกรอกชื่อเกษตรอำเภอ/นายอำเภอ/ผู้ตรวจสอบในการ์ดด้านล่าง</li>
+      </ol>
+    </div>
+  </div>
+  <div class="box box-info">
+    <div class="box-title">💡 เคล็ดลับหน้าจอทำงาน</div>
+    • เปลี่ยนอำเภอภายหลังได้ทุกเมื่อผ่านปุ่ม <b>🌐 เปลี่ยนอำเภอ/จังหวัด</b> ด้านบนสุด<br>
+    • อยากได้พื้นที่ทำงานกว้างขึ้น กดปุ่ม <b>▲ ซ่อน</b> มุมขวาบนเพื่อพับแถบเมนูด้านบน (กด <b>▼ แสดงแถบด้านบน</b> เพื่อกางกลับ)
+  </div>
+
+  <h2 id="ch2">บทที่ 2: การสร้างแผนการปฏิบัติงาน T&amp;V (จุดเดียวที่ 🎯 ศูนย์กลาง T&amp;V)</h2>
+  <p>ทุกคำสั่งจัดทำแผนถูกรวมไว้ในกล่อง <b>🎯 ศูนย์กลาง T&amp;V</b> ด้านบนสุดของฝั่งซ้าย เลือกทำได้ 3 วิธี:</p>
+
+  <h3>✨ วิธีที่ 1: สร้างแผน T&amp;V อัตโนมัติ (แนะนำเมื่อขึ้นเดือนใหม่)</h3>
+  <ol>
+    <li>เลือกชื่อเจ้าของแผนที่ช่อง <b>👤 ทำให้ใคร:</b> ก่อน</li>
+    <li>กดปุ่ม <b>✨ สร้างแผน T&amp;V อัตโนมัติ</b></li>
+    <li>ตั้งค่าในหน้าต่างสร้างแผน:
+      <ul>
+        <li><b>เดือน / ปี พ.ศ.:</b> ระบบคำนวณปีงบประมาณไทย (ต.ค.–ธ.ค. = พ.ศ.+1) ให้อัตโนมัติ</li>
+        <li><b>ปฏิทินวันหยุดราชการ:</b> ติ๊กวันหยุดคงที่ + วันพระใหญ่ทางจันทรคติ (ปี 2568–2570) + <b>วันหยุดชดเชยรวมข้ามเดือน</b> ให้อัตโนมัติ (คลิกตัวเลขวันที่เพิ่ม/ลบวันลาหรือวันหยุดพิเศษเองได้)</li>
+        <li><b>ประชุมประจำสัปดาห์/ประจำเดือน:</b> ติ๊กเพื่อให้ใส่วันจันทร์เป็นประชุม DM/WM ณ สำนักงาน (ไม่เบิกน้ำมัน)</li>
+        <li><b>ตำบลที่ลงพื้นที่ &amp; คลังกิจกรรม:</b> ติ๊กเลือกตำบลและโครงการที่ต้องการ ระบบจะจัดลำดับและสัดส่วนให้<b>ใกล้เคียงแผนเดือนก่อนหน้า</b> พร้อมหมุนเวียนหมู่บ้านให้ครบทุกหมู่</li>
+      </ul>
+    </li>
+    <li>กด <b>สร้างแผน</b> หรือ <b>สร้างแผน + ซิงก์เข้าตัวเบิก 8708</b></li>
+  </ol>
+
+  <div class="box box-info">
+    <div class="box-title">📍 หมายเหตุเงื่อนไขพิกัดจริง (เฉพาะ อ.สีดา vs อำเภออื่น)</div>
+    • <b>สำหรับอำเภอสีดา:</b> ระบบล็อกพิกัดจริงให้อัตโนมัติ เช่น <b>สุขภาพพืช/แปลงพยากรณ์</b> ช่วงวันที่ <b>13–20</b> ของทุกเดือน แยก 2 วัน วันละ 1 จุด (<code>หมู่ 7 ต.โพนทอง</code> และ <code>หมู่ 3 ต.สามเมือง</code>), ศดปช., ศจช., ศพก., วสช. 54 กลุ่ม, แปลงใหญ่, Smart Farmer/YSF, กลุ่มแม่บ้าน, มูลค่าสูง, Zoning<br>
+    • <b>สำหรับอำเภออื่นทั่วประเทศ:</b> เงื่อนไขเฉพาะ อ.สีดา จะไม่ถูกบังคับใช้ ระบบจะกระจายลงหมู่บ้านในตำบลของอำเภอท่านตามที่ท่านติ๊กเลือกอย่างอิสระ
+  </div>
+
+  <h3>📥 วิธีที่ 2: ดึง / แนบไฟล์แผนเดิม (Word / Excel / CSV)</h3>
+  <ol>
+    <li>กดปุ่ม <b>📥 ดึง / แนบไฟล์แผน (Word/Excel)</b> รองรับ <code>.docx</code> (จากเว็บ T&amp;V), <code>.xlsx</code>, <code>.xls</code> (Excel รุ่นเก่า 97–2003 หลายชีต) และ <code>.csv</code></li>
+    <li>เลือก <b>👤 แผนนี้ทำให้ใคร?</b> และ <b>🎯 พื้นที่ตำบลรับผิดชอบ</b> (หากแนบไฟล์ต้นแบบที่มีช่องสถานที่เขียนว่า "ประชาสัมพันธ์" หรือ "ตำบล …" ระบบจะแปลงเข้าตำบลของท่านให้อัตโนมัติ หรือกด <b>🎲 แปลงเป็นตำบลฉัน</b> ซ้ำได้)</li>
+    <li>เลือกโหมดแถวที่จะส่งเข้า 8708: แนะนำเลือก <b>เฉพาะวันออกพื้นที่ (เบิกน้ำมัน)</b> (ตารางแผน T&amp;V ยังเก็บวันประชุม สนง. ไว้ครบ)</li>
+    <li>ตรวจสอบช่องติ๊ก 4 ตัว: ☑️ เติมชื่อผู้เบิก · ☐ เติมผู้อนุมัติ (ปกติเว้นว่าง) · ☑️ ตั้งช่วงวันเดินทาง+งบ · ☑️ คงกม./รูปเดิมตามวันที่ (ไม่ให้รูปแผนที่ DOH เดิมหาย) แล้วกด <b>นำเข้าแผน</b></li>
+  </ol>
+
+  <h3>🤝 วิธีที่ 3: อิงแผนเกษตรอำเภอ (ไปเหมือนกัน / ลิงก์กิจกรรม + สุ่มสถานที่)</h3>
+  <ol>
+    <li>เลือกเดือนแผนหัวหน้า หรือกด <b>📥 อัปโหลดแผนหัวหน้า</b> (Excel) หรือให้เกษตรอำเภอกด <b>💾 บันทึกเป็นแผนหัวหน้า</b></li>
+    <li>กด <b>🤝 ไปเหมือนเกษตรอำเภอ</b> (สำหรับธุรการ/ผู้ติดตามที่ไปพร้อมกัน) หรือเลือกตำบลแล้วกด <b>🎲 ลิงก์กิจกรรม + สุ่มสถานที่</b> (สำหรับ นวส.ประจำตำบล)</li>
+  </ol>
+
+  <h2 id="ch3">บทที่ 3: แก้ไขตารางแผน, ติดตั้งส่วนเสริม และส่งแผนเข้าเว็บ T&amp;V</h2>
+
+  <h3>✏️ 3.1 การแก้ไขตารางแผนและการส่งออก</h3>
+  <ul>
+    <li>กด <b>📅 เปิดหน้าแผน T&amp;V</b> → คลิกพิมพ์แก้ไขได้ทุกช่องโดยตรง เมื่อแก้วันที่หรือสถานที่ ระบบจะอัปเดต 8708 + บก.111 + รายงานผล T&amp;V ให้ตรงกันทันที</li>
+    <li>ใช้ปุ่ม <b>+ เพิ่มแถว</b>, <b>📁 เรียงตามหมวด</b>, <b>🔄 ซิงก์เข้าตัวเบิก 8708</b> (รวมหลายกิจกรรมในวันเดียวกันเป็น 1 แถวเดียว กันเบิกเบิ้ล)</li>
+    <li>ส่งออกแผนได้ 3 แบบ: <b>📥 Word แนวนอน</b> · <b>📊 Excel</b> · <b>🖨️ พิมพ์ / PDF</b> (ดาวน์โหลด PDF ฟอนต์ TH SarabunIT๙ ตรงทันที ไม่ค้างหน้าต่างเครื่องพิมพ์)</li>
+  </ul>
+
+  <h3>🧩 3.2 การติดตั้งส่วนเสริม Chrome / Edge (DOH Auto-Bot v1.2.4) — ทำครั้งเดียว</h3>
+  <ol>
+    <li>กดปุ่ม <b>🚀 ส่งแผนเข้าเว็บ T&amp;V</b> (หรือแถบสถานะบอท DOH) → กด <b>⬇️ ดาวน์โหลดไฟล์ส่วนเสริม (sida-doh-auto-bot.zip)</b></li>
+    <li>คลิกขวาไฟล์ ZIP ที่โหลดมา → กด <b>Extract All... (แยกไฟล์ทั้งหมด)</b> จะได้โฟลเดอร์ที่มีไฟล์ <code>manifest.json</code> และโฟลเดอร์ <code>icons</code></li>
+    <li>เปิดแท็บใหม่พิมพ์ <code>chrome://extensions</code> (Chrome) หรือ <code>edge://extensions</code> (Edge)</li>
+    <li>เปิดสวิตช์ <b>โหมดนักพัฒนาซอฟต์แวร์ (Developer mode)</b></li>
+    <li>กด <b>โหลดส่วนขยายที่แตกไฟล์แล้ว (Load unpacked)</b> → เลือกโฟลเดอร์ที่มองเห็นไฟล์ <code>manifest.json</code></li>
+    <li>กลับหน้าเว็บแบบ 8708 แล้วกด <span class="kbd">F5</span> รีเฟรช 1 ครั้ง จะขึ้นสถานะ <b>เชื่อมต่อบอทแล้ว (v1.2.4)</b></li>
+  </ol>
+
+  <h3>🚀 3.3 การส่งแผนเข้าเว็บ <code>tandv.doae.go.th</code> อัตโนมัติ</h3>
+  <ol>
+    <li>เปิดแท็บใหม่ล็อกอินเข้า <b>DOAE Pass / เว็บ T&amp;V</b> (<code>https://tandv.doae.go.th</code>) ค้างไว้ก่อน</li>
+    <li>กลับมาหน้าเว็บแบบ 8708 ตรวจสอบแผนให้เรียบร้อย แล้วกด <b>🚀 ส่งแผนเข้าเว็บ T&amp;V</b></li>
+    <li>บอทจะกรอกข้อมูลทีละวันจนครบทุกแถว <i>(หากผู้ทำแผนเป็นเกษตรอำเภอ บอทจะเลือกผู้อนุมัติเป็นตัวเองให้อัตโนมัติ)</i></li>
+  </ol>
+  <div class="box box-warn">
+    <div class="box-title">🛡️ กฎความปลอดภัยตอนส่งแผนเข้าเว็บ T&amp;V</div>
+    บอทจะกดเฉพาะปุ่ม <b>"บันทึกชั่วคราว"</b> เท่านั้น <b>จะไม่กดปุ่ม "บันทึกและส่งข้อมูล" แทนท่านเด็ดขาด</b> เพื่อให้ท่านตรวจทานรายการบนเว็บ T&amp;V ด้วยตาตนเองก่อนกดส่งอนุมัติจริงทุกครั้ง
+  </div>
+
+  <h2 id="ch4">บทที่ 4: การทำใบเบิกเบี้ยเลี้ยงและค่าน้ำมัน (แบบ 8708 + บก.111 + หน้างบ + แผนที่ DOH)</h2>
+
+  <h3>1. นำวันเดินทางเข้าตารางใบเบิก</h3>
+  <ul>
+    <li><b>มีแผน T&amp;V แล้ว:</b> กด <b>🔄 ซิงก์เข้าตัวเบิก 8708</b> ระบบจะดึงเฉพาะวันออกพื้นที่มาเรียงตามวันที่จริงให้ (และรวมกิจกรรมวันเดียวกันเป็น 1 แถวเดียว)</li>
+    <li><b>ไม่ได้ใช้แผน T&amp;V:</b> กรอกวันออก–วันกลับในการ์ด <b>🚗 การเดินทาง</b> แล้วกด <b>⚡ สร้างวันเดินทางอัตโนมัติ</b> จากนั้นติ๊กเลือกตำบล/หมู่บ้านปลายทางในแต่ละวัน</li>
+  </ul>
+
+  <h3>2. กรอกข้อมูลเอกสาร ผู้เดินทาง และงบประมาณ</h3>
+  <ul>
+    <li><b>📄 ข้อมูลเอกสาร:</b> เลือกวันที่เอกสาร (ปฏิทิน พ.ศ.), กรอก<b>เลขที่หนังสืออ้างอิง</b> และ <b>วันที่หนังสืออ้างอิง</b></li>
+    <li><b>👤 ผู้เดินทาง:</b> ตรวจสอบชื่อ-ตำแหน่ง, ข้อความโครงการ, <b>ทะเบียนรถ</b> และอัตราพาหนะ (รถยนต์ 4 บาท/กม. · รถจักรยานยนต์ 2 บาท/กม.)</li>
+    <li><b>📦 งบประมาณ &amp; 💰 ค่าใช้จ่าย &amp; 📊 สรุปเบี้ยเลี้ยง:</b> ตรวจวันเบี้ยเลี้ยง (240 บาท/วัน) หากงบมีจำกัดสามารถกรอกเพดานงบหรือพิมพ์ยอดในช่อง <b>ขอเบิกเพียง</b> ได้ทันที (กด <b>↺ เบิกเต็มสิทธิ</b> เพื่อคืนค่าเต็ม)</li>
+  </ul>
+
+  <h3>3. ค้นหาระยะทางและแนบหลักฐานแผนที่ <code>DOH TO TRAVEL</code></h3>
+  <div class="box box-warn">
+    <div class="box-title">📏 กฎการคิดระยะทางและค่าน้ำมันที่ระบบยึดถือ</div>
+    1. อ้างอิงเฉพาะเว็บกรมทางหลวง <a href="https://dohgis.doh.go.th/dohtotravel/" target="_blank">DOH TO TRAVEL</a> เงื่อนไข <b>ถนนหลัก (สั้นและตรง)</b> เท่านั้น (ห้ามใช้ Google Maps)<br>
+    2. เส้นทางต้องเป็น <b>ไป–กลับ</b> (<code>สำนักงาน → หมู่บ้านที่ไป → กลับสำนักงาน</code>)<br>
+    3. <b>ปัดเศษระยะทางลงเป็นจำนวนเต็มเสมอ:</b> เช่น <code>42.66 กม.</code> → ปัดลงเหลือ <b>42 กม.</b> × 4 บาท = <b>168 บาท</b>
+  </div>
+  <ul>
+    <li><b>วิธีอัตโนมัติ (มีส่วนเสริม DOH Auto-Bot):</b> กดปุ่มให้บอทเปิดเว็บ DOH ค้นหาจุดแวะไป-กลับ อ่าน กม. ปัดเศษลง และแคปการ์ดแผนที่แนบให้อัตโนมัติ *(หากเว็บ DOH ขึ้น CAPTCHA บอทจะหยุดรอให้ท่านกดยืนยันเองก่อน)*</li>
+    <li><b>วิธีทำเอง (ใช้ได้ทุกอำเภอแม้ไม่ลงส่วนเสริม):</b> กดปุ่ม <b>เปิดแผนที่ DOH</b> → ค้นหาเส้นทางไป-กลับ → บันทึกรูปหรือ PDF → แนบลงแถววันนั้น (รองรับครอปภาพ) และพิมพ์ตัวเลข กม. ระบบจะปัดเศษลงและคำนวณเงินให้ทันที</li>
+  </ul>
+
+  <h3>4. ตรวจช่องผู้ลงนาม 4 การ์ด และส่งออกเอกสารทั้งชุด</h3>
+  <table>
+    <thead><tr><th style="width:28%;">การ์ดลงนาม</th><th>แนวทางใช้งาน</th></tr></thead>
+    <tbody>
+      <tr><td><b>✅ เจ้าหน้าที่ตรวจสอบ</b></td><td>ชื่อ–ตำแหน่ง เจ้าพนักงานธุรการ / ผู้ตรวจสอบของสำนักงาน</td></tr>
+      <tr><td><b>✅ ผู้อนุมัติ (ช่องขวา)</b></td><td><b>เว้นว่างไว้</b> เป็นเส้นประสำหรับผู้มีอำนาจลงนาม (กดปุ่ม <code>ล้างให้ว่าง</code> ได้หากมีข้อความค้าง)</td></tr>
+      <tr><td><b>✅ เกษตรอำเภอ / นายอำเภอ</b></td><td><b>สลับอัตโนมัติ:</b> เจ้าหน้าที่ตำบลขอ → ลงนาม <b>เกษตรอำเภอ</b> · เกษตรอำเภอขอ → สลับลงนาม <b>นายอำเภอ</b></td></tr>
+      <tr><td><b>💵 ผู้รับเงิน / ผู้จ่ายเงิน</b></td><td>กรอกเมื่อรับเงินจริง หรือเว้นว่างไว้เป็นเส้นประลงลายมือชื่อ</td></tr>
+    </tbody>
+  </table>
+  <p>สลับดูตัวอย่างฝั่งขวาได้ทุกหมวด (<b>ทั้งหมด</b> · <b>8708</b> · <b>บก.111</b> · <b>หน้างบ+แผนที่</b> · <b>🗺️ PDF แผนที่ DOH</b>) แล้วกด <b>🖨️ พิมพ์</b>, <b>Word</b> หรือ <b>PDF</b> จากแถบด้านบนสุด</p>
+
+  <h2 id="ch5">บทที่ 5: การทำรายงานผลการปฏิบัติงาน T&amp;V ประจำเดือน (📋 รายงานผล T&amp;V)</h2>
+  <ol>
+    <li>กดปุ่ม <b>📋 เปิดหน้ารายงานผล T&amp;V</b> (หรือแท็บ <b>📋 รายงานผล T&amp;V</b> ฝั่งขวา) — ข้อมูลทุกแถวถูกดึงจากแผน T&amp;V มาให้อัตโนมัติ</li>
+    <li>คลิกติ๊กช่อง <b>ดำเนินการแล้ว (√)</b> / <b>ยังไม่ดำเนินการ</b> และคลิกพิมพ์แก้ไข <b>ผลการดำเนินงาน</b>, <b>ปัญหาอุปสรรค</b>, <b>ข้อเสนอแนะ</b> ได้โดยตรงบนตาราง</li>
+    <li>กดส่งออก <b>📥 Word แนวนอน</b>, <b>📊 Excel</b> หรือ <b>🖨️ พิมพ์ / PDF</b> ได้ทันที</li>
+  </ol>
+
+  <h2 id="ch6">บทที่ 6: การบันทึกงาน, การสำรองข้อมูล และการใช้งานออฟไลน์</h2>
+  <ul>
+    <li><b>💾 บันทึกงานเบิกนี้</b> (<span class="kbd">Ctrl</span>+<span class="kbd">S</span>) / <b>📑 บันทึกเป็นงานใหม่</b> / <b>➕ งานเบิกใหม่</b> / <b>📂 งานที่บันทึกไว้</b></li>
+    <li><b>↩️ ย้อนกลับ</b> (<span class="kbd">Ctrl</span>+<span class="kbd">Z</span>) และ <b>↪️ ทำซ้ำ</b> (<span class="kbd">Ctrl</span>+<span class="kbd">Y</span>)</li>
+    <li><b>ใช้งานออฟไลน์:</b> ดับเบิลคลิกไฟล์ <code>sida_8708_fuel_integrated.html</code> เปิดได้โดยไม่ต้องมีอินเทอร์เน็ต</li>
+  </ul>
+  <div class="box box-danger">
+    <div class="box-title">⚠️ สำคัญมาก: อย่าลืมสำรองข้อมูล (.json) เดือนละครั้ง</div>
+    ข้อมูลทั้งหมดถูกเก็บในเบราว์เซอร์ของเครื่องที่ท่านใช้อยู่ (<code>localStorage</code>) ไม่ได้ส่งขึ้นเซิร์ฟเวอร์กลาง หากล้างแคช เปลี่ยนเครื่อง หรือพื้นที่เบราว์เซอร์เต็ม ข้อมูลอาจหายได้ — แนะนำเปิด <b>📂 งานที่บันทึกไว้</b> แล้วกด <b>ส่งออกไฟล์สำรอง (.json)</b> เก็บไว้เป็นประจำครับ
+  </div>
+
+  <h2 id="ch7">บทที่ 7: คำถามที่พบบ่อย (FAQ) และการแก้ปัญหาเบื้องต้น</h2>
+  <table>
+    <thead><tr><th style="width:28%;">อาการที่พบ</th><th style="width:28%;">สาเหตุ</th><th>วิธีแก้ไข</th></tr></thead>
+    <tbody>
+      <tr><td><b>เปิดเว็บแล้วไม่เห็นปุ่มใหม่</b></td><td>เบราว์เซอร์จำไฟล์เก่า (Cache)</td><td>กด <span class="kbd">Ctrl</span> + <span class="kbd">F5</span> เพื่อบังคับโหลดหน้าเว็บใหม่</td></tr>
+      <tr><td><b>อยู่อำเภออื่น ใช้รหัสอะไร?</b></td><td>รหัสแยกจากอำเภอสีดา</td><td>เลือกแท็บ <b>อำเภออื่น</b> → เลือกจังหวัด/อำเภอ/ตำบล → ใส่รหัส <code>112233</code></td></tr>
+      <tr><td><b>ลงส่วนเสริมขึ้น manifest หาย</b></td><td>โฟลเดอร์ซ้อนกัน 2 ชั้นตอนแตก ZIP</td><td>ตอนกด Load unpacked ให้เข้าไปเลือกโฟลเดอร์ชั้นในที่เห็น <code>manifest.json</code></td></tr>
+      <tr><td><b>ส่งแผน T&amp;V แล้วบอทหยุดให้ล็อกอิน</b></td><td>ยังไม่ล็อกอิน DOAE Pass / เซสชันหลุด</td><td>เปิดแท็บ <code>tandv.doae.go.th</code> ล็อกอินให้เรียบร้อยก่อน แล้วกดส่งใหม่</td></tr>
+      <tr><td><b>เว็บ DOH ขึ้น CAPTCHA</b></td><td>ระบบตรวจจับบอทของกรมทางหลวง</td><td>คลิกยืนยันตัวตนในแท็บ DOH ด้วยตนเองให้ผ่าน แล้วดำเนินการต่อ</td></tr>
+      <tr><td><b>หน้าต่างพิมพ์ Windows หมุนค้าง</b></td><td>เครื่องพิมพ์เริ่มต้นออฟไลน์</td><td>ใช้ปุ่ม <b>PDF</b> ดาวน์โหลดตรงของระบบแทน (ไม่ต้องผ่านไดรเวอร์เครื่องพิมพ์)</td></tr>
+      <tr><td><b>วันเดียวกันมี 2 กิจกรรม กลัวเบิกซ้ำ</b></td><td>แผน T&amp;V แยกเป็น 2 แถว</td><td>กด <b>🔄 ซิงก์เข้าตัวเบิก 8708</b> ระบบจะรวมวันเดียวกันเป็น <b>1 แถวเดียว</b> ให้อัตโนมัติ</td></tr>
+      <tr><td><b>อยากลองสลับเครื่องยนต์คำนวณ</b></td><td>ระบบใช้ Rust WebAssembly เป็นหลัก</td><td>คลิกที่ป้าย <b>🦀 Rust WASM</b> ด้านบน 1 ครั้ง เพื่อสลับกลับเป็นโหมด JS เดิมได้ทันที</td></tr>
+    </tbody>
+  </table>
+</div>
+</body>
+</html>
