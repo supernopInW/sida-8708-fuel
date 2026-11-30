@@ -1856,25 +1856,23 @@
         if (tamSel) {
             const cfg = getActiveOrgConfig();
             const tams = Array.isArray(cfg.tambons) ? cfg.tambons : [];
-            tamSel.innerHTML = tams.map(function (t) {
+            tamSel.innerHTML = '<option value="__ALL__">ทุกตำบลในอำเภอ (' + tams.length + ' ตำบล)</option>' + tams.map(function (t) {
                 const sel = (t.name === 'หนองตาดใหญ่') ? ' selected' : '';
                 return '<option value="' + escHtml(t.name) + '"' + sel + '>ตำบล' + escHtml(t.name) + ' (' + (t.mooCount || 10) + ' หมู่)</option>';
             }).join('');
         }
         _pendingPlan._origOfficerName = parsed.officerName || '';
-        onImportOwnerChange(defaultOwner);
-
-        // หากเลือกเจ้าหน้าที่ที่มีตำบลรับผิดชอบ (เช่น นพฤทธิ์ → หนองตาดใหญ่, จักกฤษณ์ → โนนประดู่+โพนทอง)
-        // และไฟล์ที่แนบเป็นไฟล์หัวหน้า/ไฟล์ต้นแบบที่มีคำว่า "ประชาสัมพันธ์" หรือ "ตำบล …" หรือเป็นไฟล์ของคนอื่น
-        // → แปลงเป็นพื้นที่ตำบลรับผิดชอบของเจ้าหน้าที่คนนั้นให้อัตโนมัติทันที (ยกเว้นกิจกรรมที่ล็อกจุดข้ามตำบล เช่น แปลงพยากรณ์/ศดปช./ศจช.)
-        const defaultOwnerObj = orgPeople.find(function (x) { return x && x.name === defaultOwner; });
-        const hasSpecificTambons = !!(defaultOwnerObj && Array.isArray(defaultOwnerObj.tambons) && defaultOwnerObj.tambons.length && defaultOwnerObj.tambons.length < 5);
-        const hasPlaceholderLoc = parsed.items.some(function (it) {
+        _pendingPlan._hasPlaceholderLoc = parsed.items.some(function (it) {
             const loc = String(it.locationRaw || '').trim();
             return !loc || /ประชาสัมพันธ์|ตำบล\s*[\.…]+/.test(loc);
         });
+        _pendingPlan._origItemsBackup = parsed.items.map(function (it) { return Object.assign({}, it); });
+        onImportOwnerChange(defaultOwner, false);
+
+        // แปลงพื้นที่ให้ตรงตำบลรับผิดชอบของเจ้าหน้าที่ที่เลือกอัตโนมัติ (ทุกคน: นพฤทธิ์/จักกฤษณ์/ศุภลักษณ์/เบญญาภา/เกษตรอำเภอ/ธุรการ)
+        // ยกเว้นกิจกรรมที่ล็อกจุดข้ามตำบล เช่น แปลงพยากรณ์ (หมู่ 7 โพนทอง / หมู่ 3 สามเมือง), ศดปช., ศจช.
         const isDifferentOwner = !!(parsed.officerName && defaultOwner && parsed.officerName.trim() !== defaultOwner.trim());
-        if (hasSpecificTambons && (hasPlaceholderLoc || isDifferentOwner)) {
+        if (_pendingPlan._hasPlaceholderLoc || isDifferentOwner) {
             remapImportToMyTambon(true);
         } else {
             renderTvImportRows();
@@ -1883,7 +1881,7 @@
         modal.removeAttribute('hidden');
     }
 
-    function onImportOwnerChange(ownerName) {
+    function onImportOwnerChange(ownerName, triggerRemap) {
         if (!_pendingPlan) return;
         const cleanName = String(ownerName || '').trim();
         if (!cleanName) return;
@@ -1898,17 +1896,27 @@
         const optOfficer = document.getElementById('tv-opt-officer');
         if (optOfficer) optOfficer.checked = true;
 
-        // ผูกตำบลรับผิดชอบอัตโนมัติตามเจ้าของแผน (เช่น นพฤทธิ์ → หนองตาดใหญ่, จักกฤษณ์ → โนนประดู่+โพนทอง)
+        // ผูกตำบลรับผิดชอบอัตโนมัติตามเจ้าของแผน (เช่น นพฤทธิ์ → หนองตาดใหญ่, จักกฤษณ์ → โนนประดู่+โพนทอง, เกษตรอำเภอ/ธุรการ → ทุกตำบล)
         const tamSel = document.getElementById('tv-import-my-tambon');
-        if (tamSel && pObj && Array.isArray(pObj.tambons) && pObj.tambons.length && pObj.tambons.length < 5) {
-            const targetVal = pObj.tambons.join(',');
-            if (!Array.from(tamSel.options).some(function (o) { return o.value === targetVal; })) {
-                const o = document.createElement('option');
-                o.value = targetVal;
-                o.textContent = 'ต.' + pObj.tambons.join(' + ต.');
-                tamSel.insertBefore(o, tamSel.firstChild);
+        if (tamSel) {
+            if (pObj && Array.isArray(pObj.tambons) && pObj.tambons.length && pObj.tambons.length < 5) {
+                const targetVal = pObj.tambons.join(',');
+                if (!Array.from(tamSel.options).some(function (o) { return o.value === targetVal; })) {
+                    const o = document.createElement('option');
+                    o.value = targetVal;
+                    o.textContent = 'ต.' + pObj.tambons.join(' + ต.');
+                    tamSel.insertBefore(o, tamSel.firstChild);
+                }
+                tamSel.value = targetVal;
+            } else if (pObj && ((Array.isArray(pObj.tambons) && pObj.tambons.length >= 5) || pObj.tvOnly)) {
+                tamSel.value = '__ALL__';
             }
-            tamSel.value = targetVal;
+        }
+        if (triggerRemap && (_pendingPlan._hasPlaceholderLoc || (_pendingPlan._origOfficerName && _pendingPlan._origOfficerName.trim() !== cleanName))) {
+            if (Array.isArray(_pendingPlan._origItemsBackup)) {
+                _pendingPlan.items = _pendingPlan._origItemsBackup.map(function (it) { return Object.assign({}, it); });
+            }
+            remapImportToMyTambon(true);
         }
     }
 
@@ -1917,14 +1925,17 @@
         const tamVal = (document.getElementById('tv-import-my-tambon')?.value || '').trim();
         if (!tamVal) return;
         const cfg = getActiveOrgConfig();
-        const wantedNames = tamVal.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+        const allCfgTams = Array.isArray(cfg.tambons) && cfg.tambons.length ? cfg.tambons : [{ name: cfg.amphoe || 'สีดา', mooCount: 10 }];
+        const wantedNames = tamVal === '__ALL__'
+            ? allCfgTams.map(function (t) { return t.name; })
+            : tamVal.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
         const targetTams = wantedNames.map(function (n) {
-            return (cfg.tambons || []).find(function (t) { return t && t.name === n; }) || { name: n, mooCount: 10 };
+            return allCfgTams.find(function (t) { return t && t.name === n; }) || { name: n, mooCount: 10 };
         });
         if (!targetTams.length) return;
 
         const ownerVal = (document.getElementById('tv-import-owner')?.value || '').trim();
-        if (ownerVal) onImportOwnerChange(ownerVal);
+        if (ownerVal) onImportOwnerChange(ownerVal, false);
 
         const visitCounts = {};
         targetTams.forEach(function (t) {
