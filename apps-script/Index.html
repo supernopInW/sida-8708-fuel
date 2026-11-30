@@ -3435,9 +3435,9 @@
   }
 
   function unpackString(packedBigInt){
-    if (!packedBigInt || !mem) return "";
-    var ptr = Number(packedBigInt >> 32n);
-    var len = Number(packedBigInt & 0xffffffffn);
+    if (!packedBigInt || !mem || typeof BigInt !== "function") return "";
+    var ptr = Number(packedBigInt >> BigInt(32));
+    var len = Number(packedBigInt & BigInt(4294967295));
     if (!ptr || !len) return "";
     var bytes = new Uint8Array(mem.buffer, ptr, len);
     var s = dec.decode(bytes);
@@ -4739,8 +4739,8 @@ window.ORG = {
   people: [
     { name: "นายนพฤทธิ์ น้อยเล็น", position: "นักวิชาการส่งเสริมการเกษตรปฏิบัติการ", tambons: ["หนองตาดใหญ่"] },
     { name: "นางอรอนงค์ สูญกลาง", position: "เกษตรอำเภอ", tambons: ["สีดา", "โพนทอง", "สามเมือง", "โนนประดู่", "หนองตาดใหญ่"] },
-    { name: "นางสาวศุภลักษณ์ จันทร์วิทัน", position: "นักวิชาการส่งเสริมการเกษตรชำนาญการ" },
-    { name: "นางสาวเบญญาภา ทวีทรัพย์", position: "นักวิชาการส่งเสริมการเกษตรชำนาญการ" },
+    { name: "นางสาวศุภลักษณ์ จันทร์วิทัน", position: "นักวิชาการส่งเสริมการเกษตรชำนาญการ", tambons: ["สีดา"] },
+    { name: "นางสาวเบญญาภา ทวีทรัพย์", position: "นักวิชาการส่งเสริมการเกษตรชำนาญการ", tambons: ["สามเมือง"] },
     { name: "นายจักกฤษณ์ เอี่ยมเอม", position: "นักวิชาการส่งเสริมการเกษตรปฏิบัติการ", tambons: ["โนนประดู่", "โพนทอง"] },
     { name: "นางสาวหนึ่งนภา ปัจจัยโย", position: "เจ้าพนักงานธุรการ", tvOnly: true }
   ],

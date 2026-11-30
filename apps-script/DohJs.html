@@ -4440,9 +4440,8 @@
             return copy;
         });
 
-        if (mode === 'random_tambon') {
-            enforceSidaPlanCompliance(newItems, activePool, visitCounts);
-        }
+        // บังคับตรวจแก้เงื่อนไข อ.สีดา ให้ครบถ้วนทั้งโหมดไปเหมือนเกษตรอำเภอ และโหมดสุ่มตามตำบล (เช่น สุขภาพพืชช่วง 13-20 ครบ 2 จุด)
+        enforceSidaPlanCompliance(newItems, activePool, visitCounts);
 
         const newPlan = {
             fileName: mode === 'random_tambon' ? 'linked_chief_random_tambon' : 'linked_chief_same_plan',
@@ -5223,6 +5222,36 @@
         10: [13, 23],
         12: [5, 10, 31]
     };
+    // วันหยุดทางจันทรคติ (มาฆบูชา / วิสาขบูชา / อาสาฬหบูชา / เข้าพรรษา) ตามปี พ.ศ.
+    const TVB_LUNAR_THAI_HOLIDAYS = {
+        2568: { 2: [12], 5: [11], 7: [10, 11] },
+        2569: { 3: [3], 5: [31], 7: [29, 30] },
+        2570: { 2: [21], 5: [20], 7: [18, 19] }
+    };
+    function getThaiHolidaysWithSub(yearBE, yearCE, month) {
+        const base = new Set(TVB_FIXED_THAI_HOLIDAYS[month] || []);
+        const lunar = (TVB_LUNAR_THAI_HOLIDAYS[yearBE] && TVB_LUNAR_THAI_HOLIDAYS[yearBE][month]) || [];
+        lunar.forEach(function (d) { base.add(d); });
+        const daysInMonth = new Date(yearCE, month, 0).getDate();
+        // คำนวณวันหยุดชดเชยอัตโนมัติ (เมื่อวันหยุดตรงเสาร์/อาทิตย์ → ชดเชยวันจันทร์ถัดไปที่ไม่ซ้ำ)
+        const result = new Set(base);
+        Array.from(base).sort(function (a, b) { return a - b; }).forEach(function (d) {
+            if (d < 1 || d > daysInMonth) return;
+            const dow = new Date(yearCE, month - 1, d).getDay();
+            if (dow === 0 || dow === 6) {
+                let sub = d + (dow === 6 ? 2 : 1);
+                while (sub <= daysInMonth) {
+                    const sdow = new Date(yearCE, month - 1, sub).getDay();
+                    if (sdow !== 0 && sdow !== 6 && !result.has(sub)) {
+                        result.add(sub);
+                        break;
+                    }
+                    sub++;
+                }
+            }
+        });
+        return result;
+    }
     let _tvbHolidaySet = new Set();
     let _tvbLastCalKey = '';
 
@@ -5240,7 +5269,7 @@
         const calKey = yearBE + '-' + month;
         if (forceResetDefaults || calKey !== _tvbLastCalKey) {
             _tvbLastCalKey = calKey;
-            _tvbHolidaySet = new Set(TVB_FIXED_THAI_HOLIDAYS[month] || []);
+            _tvbHolidaySet = getThaiHolidaysWithSub(yearBE, yearCE, month);
         }
 
         const daysInMonth = new Date(yearCE, month, 0).getDate();
@@ -5598,7 +5627,7 @@
             const isLastAndHasData = (!hasDataInSeq && dataActs.length > 0 && idx === fieldDays.length - 1);
             const actObj = isLastAndHasData ? dataActs[0] : orderedFieldActs[(normalActIdx++) % orderedFieldActs.length];
             const tam = selTambons[idx % selTambons.length];
-            const locked = resolveSidaLockedPlace(actObj.activity, actObj.detail, tam.name, idx, false, visitCounts);
+            const locked = resolveSidaLockedPlace(actObj.activity, actObj.detail, tam.name, idx, true, visitCounts);
             if (locked) {
                 recordVisits(locked.locationRaw);
                 return {

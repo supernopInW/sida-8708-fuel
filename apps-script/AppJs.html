@@ -2850,7 +2850,9 @@ const ORG = window.ORG || {};
             anyFuel = true;
             if (!kmEl || !amtEl) return;
             if (document.activeElement !== amtEl) {
-                const autoAmt = Math.round(kmFloored * rate);
+                const autoAmt = (window.__sidaRustWasm && window.__sidaRustWasm.isActive())
+                    ? Math.round(window.__sidaRustWasm.calcFuel(kmFloored, rate))
+                    : Math.round(kmFloored * rate);
                 if (rawKmVal !== '' && !isNaN(rawKmNum)) amtEl.value = formatMoney(autoAmt);
             }
             sum += parseMoney(amtEl.value);
