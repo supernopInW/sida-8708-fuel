@@ -6326,7 +6326,7 @@ window.ORG = {
         let grid = [];
 
         if (isZip) {
-            // .xlsx (OOXML ZIP)
+            // .xlsx (OOXML ZIP) — อ่านครบทุกชีต (กันชีตแรกเป็นแบบตอบรับ/ใบปะหน้า แล้วแผน Visit.1 อยู่ชีตถัดไป)
             const xmlFiles = await unzipXmlFiles(arrayBuffer);
             const parser = new DOMParser();
             const sharedStrings = [];
@@ -6339,31 +6339,33 @@ window.ORG = {
                     sharedStrings.push(s.replace(/\s+/g, ' ').trim());
                 });
             }
-            const sheetKey = Object.keys(xmlFiles).sort().find(function (k) { return /^xl\/worksheets\/sheet\d+\.xml$/.test(k); });
-            if (!sheetKey) throw new Error('ไม่พบชีตข้อมูลในไฟล์ .xlsx');
-            const shDoc = parser.parseFromString(xmlFiles[sheetKey], 'text/xml');
-            Array.from(shDoc.getElementsByTagName('row')).forEach(function (rowEl) {
-                const rArr = [];
-                Array.from(rowEl.getElementsByTagName('c')).forEach(function (cEl) {
-                    const colIdx = excelColRefToIdx(cEl.getAttribute('r'));
-                    const tAttr = cEl.getAttribute('t') || '';
-                    let val = '';
-                    if (tAttr === 's') {
-                        const vEl = cEl.getElementsByTagName('v')[0];
-                        const sIdx = vEl ? parseInt(vEl.textContent || '0', 10) : -1;
-                        val = (sIdx >= 0 && sharedStrings[sIdx] != null) ? sharedStrings[sIdx] : '';
-                    } else if (tAttr === 'inlineStr') {
-                        const tNodes = cEl.getElementsByTagName('t');
-                        for (let i = 0; i < tNodes.length; i++) val += (tNodes[i].textContent || '');
-                    } else {
-                        const vEl = cEl.getElementsByTagName('v')[0];
-                        val = vEl ? (vEl.textContent || '') : '';
-                    }
-                    val = String(val || '').replace(/\s+/g, ' ').trim();
-                    if (colIdx >= 0) rArr[colIdx] = val;
-                    else rArr.push(val);
+            const sheetKeys = Object.keys(xmlFiles).sort().filter(function (k) { return /^xl\/worksheets\/sheet\d+\.xml$/.test(k); });
+            if (!sheetKeys.length) throw new Error('ไม่พบชีตข้อมูลในไฟล์ .xlsx');
+            sheetKeys.forEach(function (sheetKey) {
+                const shDoc = parser.parseFromString(xmlFiles[sheetKey], 'text/xml');
+                Array.from(shDoc.getElementsByTagName('row')).forEach(function (rowEl) {
+                    const rArr = [];
+                    Array.from(rowEl.getElementsByTagName('c')).forEach(function (cEl) {
+                        const colIdx = excelColRefToIdx(cEl.getAttribute('r'));
+                        const tAttr = cEl.getAttribute('t') || '';
+                        let val = '';
+                        if (tAttr === 's') {
+                            const vEl = cEl.getElementsByTagName('v')[0];
+                            const sIdx = vEl ? parseInt(vEl.textContent || '0', 10) : -1;
+                            val = (sIdx >= 0 && sharedStrings[sIdx] != null) ? sharedStrings[sIdx] : '';
+                        } else if (tAttr === 'inlineStr') {
+                            const tNodes = cEl.getElementsByTagName('t');
+                            for (let i = 0; i < tNodes.length; i++) val += (tNodes[i].textContent || '');
+                        } else {
+                            const vEl = cEl.getElementsByTagName('v')[0];
+                            val = vEl ? (vEl.textContent || '') : '';
+                        }
+                        val = String(val || '').replace(/\s+/g, ' ').trim();
+                        if (colIdx >= 0) rArr[colIdx] = val;
+                        else rArr.push(val);
+                    });
+                    if (rArr.some(Boolean)) grid.push(rArr.map(function (x) { return x || ''; }));
                 });
-                if (rArr.some(Boolean)) grid.push(rArr.map(function (x) { return x || ''; }));
             });
         } else {
             const dec = new TextDecoder('utf-8');
@@ -6428,7 +6430,7 @@ window.ORG = {
         const rawRows = [];
         grid.forEach(function (cells) {
             const c0 = String(cells[colMap.seq] || '').replace(/[๐-๙]/g, function (c) { return String('๐๑๒๓๔๕๖๗๘๙'.indexOf(c)); }).trim();
-            if (!/^\d+\.?$/.test(c0)) return;
+            if (!/^\d+(\.0+)?\.?$/.test(c0)) return;
             // ถ้าระบุ 12 คอลัมน์แต่แถวนี้มีแค่ 8 ช่อง ให้ปรับอัตโนมัติ
             const use12 = isReport12Col && cells.length >= 8 && !parseThaiDateCell(cells[4]).day && (parseThaiDateCell(cells[6]).day || /^\d{5}$/.test(cells[6] || ''));
             const dIdx = use12 ? 6 : 4;
@@ -6439,31 +6441,39 @@ window.ORG = {
 
             let dateRaw = String(cells[dIdx] || '').trim();
             if (/^\d{5}(\.\d+)?$/.test(dateRaw)) dateRaw = excelSerialToThaiDate(dateRaw);
+            // ต้องมีวันที่จริงในช่องวันที่ (กันแถวแบบตอบรับ/รายชื่อที่มีเลข 1.0, 2.0 ในคอลัมน์แรกหลุดเข้ามา)
+            const dChk = parseLooseThaiDateForChief(dateRaw);
+            if (!dChk) return;
             const locRaw = String(cells[lIdx] || '').trim();
-            if (!dateRaw && !locRaw) return;
             const actVal = String(cells[2] || '').trim();
             const detVal = String(cells[detIdx] || actVal || '').trim();
+            if (!actVal && !detVal) return;
 
             rawRows.push({
-                seq: c0,
-                seqNum: parseInt(c0.replace(/[^\d]/g, ''), 10) || (rawRows.length + 1),
+                seq: String(parseInt(c0, 10)),
+                seqNum: parseInt(c0, 10) || (rawRows.length + 1),
                 category: String(cells[1] || '').trim(),
                 activity: actVal || detVal,
                 detail: detVal || actVal,
-                dateRaw: dateRaw,
+                dateRaw: dChk.display8708,
                 locationRaw: locRaw,
                 targetCount: String(cells[tIdx] || '').trim(),
                 note: String(cells[nIdx] || '').trim()
             });
         });
 
-        // รองรับรูปแบบ Visit.1 ของหัวหน้า/กษอ. (col 1 = วัน เดือน ปี, col 2 = กิจกรรม/งานที่ปฏิบัติ) อัตโนมัติด้วย
+        // รองรับรูปแบบ Visit.1 ของหัวหน้า/กษอ. (หลายเดือน/หลายชีตในไฟล์เดียว — แยกตามเดือน เก็บครบทุกเดือน และเลือกเดือนล่าสุดให้นำเข้า)
         if (!rawRows.length) {
             const cfg = getActiveOrgConfig();
             const allTambonLoc = (cfg.tambons && cfg.tambons.length)
                 ? cfg.tambons.map(function (t) { return 'ตำบล' + t.name; }).join(' ')
                 : SIDA_ALL_TAMBONS_LOC;
+            const byMonth = {};
             grid.forEach(function (cells) {
+                const joined = cells.join(' ');
+                const cm = joined.match(/ชื่อ\s*((?:นาย|นาง|นางสาว)\s*[ก-ฮะ-์]+\s+[ก-ฮะ-์]+)/);
+                if (cm && cm[1]) officerName = cm[1].replace(/\s+/g, ' ').trim();
+
                 const dParsed = parseLooseThaiDateForChief(cells[1]);
                 const actRaw = String(cells[2] || '').trim();
                 if (!dParsed || !actRaw) return;
@@ -6473,24 +6483,52 @@ window.ORG = {
                 let loc = allTambonLoc;
                 if (mapped.cat === 'T') {
                     loc = (rawLoc && !/ประชาสัมพันธ์|ตำบล\s*[…\.]+/.test(rawLoc)) ? rawLoc : cfg.officeName;
-                } else if (rawLoc && !/ประชาสัมพันธ์|ตำบล\s*[…\.]+/.test(rawLoc)) {
+                } else if (/สำนักงานเกษตรจังหวัด/i.test(rawLoc)) {
                     loc = rawLoc;
                 }
                 const targetM = String(cells[5] || '').match(/\d+/);
-                const catFull = mapped.cat === 'T' ? 'การถ่ายทอดความรู้ (TRAINING)'
-                    : (mapped.cat === 'D' ? 'การจัดการข้อมูล (DATA MANAGEMENT)' : 'การเยี่ยมเยียน (VISITING)');
-                rawRows.push({
-                    seq: String(rawRows.length + 1),
-                    seqNum: rawRows.length + 1,
-                    category: catFull,
-                    activity: mapped.act,
-                    detail: mapped.det || actRaw,
-                    dateRaw: dParsed.display8708,
-                    locationRaw: loc,
-                    targetCount: targetM ? targetM[0] : (mapped.cat === 'T' ? '7' : '10'),
-                    note: ''
-                });
+                const targetCnt = targetM ? targetM[0] : (mapped.cat === 'T' ? '7' : '10');
+                const mKey = dParsed.yearBE + '-' + String(dParsed.monthIdx + 1).padStart(2, '0');
+                if (!byMonth[mKey]) byMonth[mKey] = { yearBE: dParsed.yearBE, monthNum: dParsed.monthIdx + 1, monthAbbr: dParsed.monthAbbr, monthFull: dParsed.monthFull, rowsByDay: {} };
+                byMonth[mKey].rowsByDay[dParsed.day] = [dParsed.day, mapped.cat, mapped.act, mapped.det || actRaw, loc, targetCnt];
             });
+
+            const mKeys = Object.keys(byMonth).sort().reverse();
+            if (mKeys.length) {
+                // บันทึกทุกเดือนลงรายการแผนเกษตรอำเภอด้วย
+                let savedMap = {};
+                try { savedMap = JSON.parse(localStorage.getItem(TVR_CHIEF_UPLOADED_MAP_KEY) || '{}') || {}; } catch (e) { savedMap = {}; }
+                mKeys.forEach(function (k) {
+                    const g = byMonth[k];
+                    const sortedDays = Object.keys(g.rowsByDay).map(Number).sort(function (a, b) { return a - b; });
+                    const planObj = buildChiefPresetPlan(g.yearBE, g.monthNum, g.monthAbbr, g.monthFull, sortedDays.map(function (d) { return g.rowsByDay[d]; }));
+                    if (officerName) planObj.chiefName = officerName;
+                    savedMap[k] = planObj;
+                });
+                try {
+                    localStorage.setItem(TVR_CHIEF_UPLOADED_MAP_KEY, JSON.stringify(savedMap));
+                    localStorage.setItem(TVR_CHIEF_STORAGE_KEY, JSON.stringify(savedMap[mKeys[0]]));
+                } catch (e) { /* ignore */ }
+                refreshChiefPresetDropdown(mKeys[0]);
+                renderChiefPlanPanel();
+
+                // เลือกเดือนล่าสุดส่งเข้า Modal นำเข้าแผนทันที
+                const latest = savedMap[mKeys[0]];
+                periodText = latest.monthHeader || periodText;
+                (latest.items || []).forEach(function (it, idx) {
+                    rawRows.push({
+                        seq: String(idx + 1),
+                        seqNum: idx + 1,
+                        category: it.category,
+                        activity: it.activity,
+                        detail: it.detail,
+                        dateRaw: it.dateDisplay,
+                        locationRaw: it.locationRaw,
+                        targetCount: it.targetCount,
+                        note: it.note || ''
+                    });
+                });
+            }
         }
 
         if (!rawRows.length) {
