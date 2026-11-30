@@ -6441,13 +6441,15 @@ window.ORG = {
             if (/^\d{5}(\.\d+)?$/.test(dateRaw)) dateRaw = excelSerialToThaiDate(dateRaw);
             const locRaw = String(cells[lIdx] || '').trim();
             if (!dateRaw && !locRaw) return;
+            const actVal = String(cells[2] || '').trim();
+            const detVal = String(cells[detIdx] || actVal || '').trim();
 
             rawRows.push({
                 seq: c0,
                 seqNum: parseInt(c0.replace(/[^\d]/g, ''), 10) || (rawRows.length + 1),
                 category: String(cells[1] || '').trim(),
-                activity: String(cells[2] || '').trim(),
-                detail: String(cells[detIdx] || cells[2] || '').trim(),
+                activity: actVal || detVal,
+                detail: detVal || actVal,
                 dateRaw: dateRaw,
                 locationRaw: locRaw,
                 targetCount: String(cells[tIdx] || '').trim(),
@@ -6455,8 +6457,44 @@ window.ORG = {
             });
         });
 
+        // รองรับรูปแบบ Visit.1 ของหัวหน้า/กษอ. (col 1 = วัน เดือน ปี, col 2 = กิจกรรม/งานที่ปฏิบัติ) อัตโนมัติด้วย
         if (!rawRows.length) {
-            throw new Error('ไม่พบแถวรายการแผนในไฟล์ Excel (ต้องมีคอลัมน์ ลำดับ, ประเด็น, กิจกรรม, วันที่, สถานที่)');
+            const cfg = getActiveOrgConfig();
+            const allTambonLoc = (cfg.tambons && cfg.tambons.length)
+                ? cfg.tambons.map(function (t) { return 'ตำบล' + t.name; }).join(' ')
+                : SIDA_ALL_TAMBONS_LOC;
+            grid.forEach(function (cells) {
+                const dParsed = parseLooseThaiDateForChief(cells[1]);
+                const actRaw = String(cells[2] || '').trim();
+                if (!dParsed || !actRaw) return;
+                if (/วันหยุด|ลงชื่อ|ตำแหน่ง|วันที่\.|\(นาง|\(นาย/i.test(actRaw)) return;
+                const mapped = mapChiefRawActivityToTv(actRaw, cells[3]);
+                const rawLoc = String(cells[4] || '').trim();
+                let loc = allTambonLoc;
+                if (mapped.cat === 'T') {
+                    loc = (rawLoc && !/ประชาสัมพันธ์|ตำบล\s*[…\.]+/.test(rawLoc)) ? rawLoc : cfg.officeName;
+                } else if (rawLoc && !/ประชาสัมพันธ์|ตำบล\s*[…\.]+/.test(rawLoc)) {
+                    loc = rawLoc;
+                }
+                const targetM = String(cells[5] || '').match(/\d+/);
+                const catFull = mapped.cat === 'T' ? 'การถ่ายทอดความรู้ (TRAINING)'
+                    : (mapped.cat === 'D' ? 'การจัดการข้อมูล (DATA MANAGEMENT)' : 'การเยี่ยมเยียน (VISITING)');
+                rawRows.push({
+                    seq: String(rawRows.length + 1),
+                    seqNum: rawRows.length + 1,
+                    category: catFull,
+                    activity: mapped.act,
+                    detail: mapped.det || actRaw,
+                    dateRaw: dParsed.display8708,
+                    locationRaw: loc,
+                    targetCount: targetM ? targetM[0] : (mapped.cat === 'T' ? '7' : '10'),
+                    note: ''
+                });
+            });
+        }
+
+        if (!rawRows.length) {
+            throw new Error('ไม่พบแถวรายการแผนในไฟล์ Excel (ต้องมีคอลัมน์ ลำดับ, ประเด็น, กิจกรรม, วันที่, สถานที่ หรือรูปแบบ Visit.1)');
         }
 
         const items = rawRows.map(function (row) {
@@ -6761,16 +6799,16 @@ window.ORG = {
                     isFieldTrip: !!it.isFieldTrip
                 };
             });
-            global.__tvPlanStore = {
+            const importedPlanObj = {
                 fileName: _pendingPlan.fileName || '',
                 officerName: _pendingPlan.officerName || '',
                 officerPosition: _pendingPlan.officerPosition || '',
                 approverName: _pendingPlan.approverName || '',
                 approverPosition: _pendingPlan.approverPosition || '',
-                monthHeader: _pendingPlan.monthHeader || '',
+                monthHeader: _pendingPlan.monthHeader || _pendingPlan.periodText || '',
                 items: rawPlanRows
             };
-            localStorage.setItem('form8708_tv_report_plan_v1', JSON.stringify(global.__tvPlanStore));
+            tvrSavePlanStore(importedPlanObj);
         } catch (e) { /* ignore */ }
 
         const syncClaim = document.getElementById('in-sync-claim');
@@ -6780,7 +6818,11 @@ window.ORG = {
         if (typeof global.updateFwReview === 'function') global.updateFwReview();
         if (typeof global.updateAwNav === 'function') global.updateAwNav();
         if (typeof global.scheduleSave === 'function') global.scheduleSave();
-        if (global.__tvReport && typeof global.__tvReport.render === 'function') global.__tvReport.render(true);
+        if (global.__tvReport) {
+            if (typeof global.__tvReport.renderPlan === 'function') global.__tvReport.renderPlan();
+            if (typeof global.__tvReport.render === 'function') global.__tvReport.render(true);
+            if (typeof global.__tvReport.refreshPlanLinkBanner === 'function') global.__tvReport.refreshPlanLinkBanner();
+        }
 
         closeTvImportModal();
 
@@ -8272,11 +8314,12 @@ window.ORG = {
             if (!dt) return;
             const parsed = parseThaiDateCell(dt);
             const cleanLoc = dest.replace(new RegExp('\\s*อำเภอ' + cfg.amphoe.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*จังหวัด' + cfg.province.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*$', 'g'), '').trim() || cfg.officeName;
+            const rowMeta = (r.dataset && r.dataset.tvMeta) ? (function () { try { return JSON.parse(r.dataset.tvMeta); } catch (e) { return null; } })() : null;
             items.push({
                 seqNum: idx + 1,
-                category: 'การเยี่ยมเยียน (VISITING)',
-                activity: 'ปฏิบัติงานส่งเสริมการเกษตรในพื้นที่',
-                detail: 'ติดตามเยี่ยมเยียนและให้คำแนะนำเกษตรกร',
+                category: (rowMeta && rowMeta.category) || 'การเยี่ยมเยียน (VISITING)',
+                activity: (rowMeta && rowMeta.activity) || 'ปฏิบัติงานส่งเสริมการเกษตรในพื้นที่',
+                detail: (rowMeta && (rowMeta.detail || rowMeta.activity)) || 'ติดตามเยี่ยมเยียนและให้คำแนะนำเกษตรกร',
                 dateDisplay: parsed.display8708 || dt,
                 dateRaw: dt,
                 dateIso: parsed.iso || '',
