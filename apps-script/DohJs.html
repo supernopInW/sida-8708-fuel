@@ -2008,19 +2008,37 @@
             phInside.push(inIdx);
         }
 
-        // 2) หากสุขภาพพืชที่อยู่นอกช่วง 13-20 ยังเหลือเกิน (เช่น มี 3 วัน) ให้เปลี่ยนแถวนอกช่วงเป็นกิจกรรมในตำบล
+        // 2) หากสุขภาพพืชที่อยู่นอกช่วง 13-20 ยังเหลือเกิน (เช่น มี 3 วัน) ให้ใช้กิจกรรมที่มีอยู่แล้วในแผนของผู้ใช้แทน (ไม่ยัดกิจกรรมที่ผู้ใช้ไม่ได้เลือก)
         const primaryTam = (Array.isArray(targetTams) && targetTams[0]) ? targetTams[0] : { name: 'หนองตาดใหญ่', mooCount: 9 };
+        const existingNonPhField = items.filter(function (it) {
+            return it && it.isFieldTrip && !isPhItem(it) && String(it.activity || '').trim();
+        }).sort(function (a, b) {
+            const fa = actFreq[String(a.activity || '').trim()] || 1;
+            const fb = actFreq[String(b.activity || '').trim()] || 1;
+            return fa - fb;
+        });
+        let replCursor = 0;
         while (phOutside.length > 0) {
             const extraIdx = phOutside.shift();
-            const maxMoo = Math.max(1, parseInt(primaryTam.mooCount, 10) || 10);
-            const pool = [];
-            for (let m = 1; m <= maxMoo; m++) pool.push(m);
-            const moos = pickFromPool(pool, Math.min(maxMoo, 2), extraIdx, true, visitCounts, primaryTam.name);
-            items[extraIdx].category = 'การเยี่ยมเยียน (VISITING)';
-            items[extraIdx].activity = 'โครงการส่งเสริมการเกษตรที่เป็นมิตรกับสิ่งแวดล้อม';
-            items[extraIdx].detail = 'ประชาสัมพันธ์สร้างการรับรู้หยุดเผาในพื้นที่การเกษตร';
-            items[extraIdx].locationRaw = 'หมู่ ' + moos.join(', ') + ' ตำบล' + primaryTam.name;
-            items[extraIdx].targetCount = String(moos.length * 30);
+            const donor = existingNonPhField.length ? existingNonPhField[(replCursor++) % existingNonPhField.length] : null;
+            const replAct = donor ? donor.activity : 'ปฏิบัติงานส่งเสริมการเกษตรในพื้นที่';
+            const replDet = donor ? (donor.detail || donor.activity) : 'ติดตามเยี่ยมเยียนเกษตรกร';
+            const replCat = donor ? (donor.category || 'การเยี่ยมเยียน (VISITING)') : 'การเยี่ยมเยียน (VISITING)';
+            const lockedRepl = resolveSidaLockedPlace(replAct, replDet, primaryTam.name, extraIdx, true, visitCounts);
+            items[extraIdx].category = replCat;
+            items[extraIdx].activity = replAct;
+            items[extraIdx].detail = (lockedRepl && lockedRepl.detail) ? lockedRepl.detail : replDet;
+            if (lockedRepl) {
+                items[extraIdx].locationRaw = lockedRepl.locationRaw;
+                if (lockedRepl.targetCount) items[extraIdx].targetCount = lockedRepl.targetCount;
+            } else {
+                const maxMoo = Math.max(1, parseInt(primaryTam.mooCount, 10) || 10);
+                const pool = [];
+                for (let m = 1; m <= maxMoo; m++) pool.push(m);
+                const moos = pickFromPool(pool, Math.min(maxMoo, 2), extraIdx, true, visitCounts, primaryTam.name);
+                items[extraIdx].locationRaw = 'หมู่ ' + moos.join(', ') + ' ตำบล' + primaryTam.name;
+                items[extraIdx].targetCount = donor && donor.targetCount ? donor.targetCount : '10';
+            }
             applyResolved(items[extraIdx]);
         }
 
@@ -2082,9 +2100,13 @@
         let tamRR = 0;
         _pendingPlan.items = _pendingPlan.items.map(function (it, idx) {
             const copy = Object.assign({}, it);
+            const rawCat = String(copy.category || '');
             const rawAct = String(copy.activity || '') + ' ' + String(copy.detail || '');
-            const isMeeting = /ประชุม|\bDM\b|\bWM\b|ประจำสัปดาห์|ประจำเดือนเกษตรอำเภอ|สัมมนา|District Workshop/i.test(rawAct);
-            const shouldFieldRemap = copy.isFieldTrip || (!isMeeting && /โครงการ|เยี่ยมเยียน|ส่งเสริม|พัฒนา|ศูนย์|ทะเบียน|สุขภาพพืช|แปลงใหญ่|วิสาหกิจ|อินทรีย์|zoning/i.test(rawAct));
+            const rawLoc = String(copy.locationRaw || '');
+            const isTrainingOrMeeting = /TRAINING|ถ่ายทอดความรู้|ประชุม|อบรม|สัมมนา|\bDM\b|\bWM\b|ประจำสัปดาห์|ประจำเดือนเกษตรอำเภอ|District Workshop/i.test(rawCat + ' ' + rawAct);
+            const isExplicitVisit = /VISITING|เยี่ยมเยียน|ออกพื้นที่/i.test(rawCat + ' ' + rawAct);
+            const isPlaceholderLoc = !rawLoc.trim() || /ประชาสัมพันธ์|ตำบล\s*[\.…]+/.test(rawLoc);
+            const shouldFieldRemap = !isTrainingOrMeeting && (copy.isFieldTrip || isExplicitVisit || isPlaceholderLoc);
             if (shouldFieldRemap) {
                 const tObj = targetTams[(tamRR++) % targetTams.length];
                 const tamName = tObj.name;
@@ -2152,6 +2174,45 @@
                 <td class="p-1.5 whitespace-nowrap"><span class="text-[10px] px-1.5 py-0.5 rounded border ${badgeCls}">${badgeTxt}</span></td>
             </tr>`;
         }).join('');
+    }
+
+    /**
+     * รวมหลายกิจกรรมที่ตรง "วันเดียวกัน" ให้เป็น 1 แถวเดียวก่อนส่งเข้าตัวเบิก 8708 / บก.111
+     * เพื่อป้องกันการเกิดแถววันที่ซ้ำจนเบิกเบี้ยเลี้ยง/ค่าน้ำมันซ้ำวัน (ส่วนตารางแผน/รายงาน T&V ยังแยกแถวตามเดิม)
+     */
+    function mergeFieldItemsByDate(items) {
+        const order = [];
+        const byDate = {};
+        (items || []).forEach(function (it) {
+            if (!it) return;
+            const key = String(it.dateIso || tvrNormDateKey(it.dateDisplay || it.dateRaw) || it.dateDisplay || '').trim();
+            if (!key || !byDate[key]) {
+                const cloned = Object.assign({}, it, {
+                    destOrder: Array.isArray(it.destOrder) ? it.destOrder.slice() : [],
+                    customStops: Array.isArray(it.customStops) ? it.customStops.slice() : []
+                });
+                if (key) byDate[key] = cloned;
+                order.push(cloned);
+            } else {
+                const base = byDate[key];
+                (Array.isArray(it.destOrder) ? it.destOrder : []).forEach(function (d) {
+                    if (d && base.destOrder.indexOf(d) === -1) base.destOrder.push(d);
+                });
+                (Array.isArray(it.customStops) ? it.customStops : []).forEach(function (s) {
+                    if (s && base.customStops.indexOf(s) === -1) base.customStops.push(s);
+                });
+                if (it.destText && base.destText && base.destText.indexOf(it.destText) === -1) {
+                    base.destText = base.destText + ', ' + it.destText;
+                } else if (it.destText && !base.destText) {
+                    base.destText = it.destText;
+                }
+                if (it.locationRaw && base.locationRaw && base.locationRaw.indexOf(it.locationRaw) === -1) {
+                    base.locationRaw = base.locationRaw + ' / ' + it.locationRaw;
+                }
+                if (it.isFieldTrip) base.isFieldTrip = true;
+            }
+        });
+        return order;
     }
 
     function applyTvImportSelection() {
@@ -2252,13 +2313,14 @@
             }
         }
 
-        // 4) สร้างแถวรายวันใน #travel-days-list
+        // 4) สร้างแถวรายวันใน #travel-days-list (รวมหลายกิจกรรมในวันเดียวกันเป็น 1 แถวเดียว ป้องกันเบิกซ้ำวัน)
+        const mergedSelected = mergeFieldItemsByDate(selected);
         const depTime = (document.getElementById('in-dep-time')?.value || '09.00').trim() || '09.00';
         const retTime = (document.getElementById('in-ret-time')?.value || '16.00').trim() || '16.00';
         const list = document.getElementById('travel-days-list');
         if (list && typeof global.createTravelDayRow === 'function') {
             list.innerHTML = '';
-            selected.forEach(function (it, i) {
+            mergedSelected.forEach(function (it, i) {
                 const normKey = tvrNormDateKey(it.dateDisplay) || it.dateDisplay;
                 const prev = existingMap[normKey] || existingMap[it.dateDisplay] || null;
                 let tOut = '09.00';
@@ -2266,11 +2328,11 @@
                 if (prev && prev.out && prev.inn) {
                     tOut = prev.out;
                     tIn = prev.inn;
-                } else if (i === 0 && selected.length === 1) {
+                } else if (i === 0 && mergedSelected.length === 1) {
                     tOut = depTime; tIn = retTime;
                 } else if (i === 0) {
                     tOut = depTime; tIn = '16.00';
-                } else if (i === selected.length - 1) {
+                } else if (i === mergedSelected.length - 1) {
                     tOut = '09.00'; tIn = retTime;
                 } else if (typeof global.randomMiddleDayTimes === 'function') {
                     const rnd = global.randomMiddleDayTimes();
@@ -2348,7 +2410,7 @@
                 monthHeader: _pendingPlan.monthHeader || _pendingPlan.periodText || '',
                 items: rawPlanRows
             };
-            tvrSavePlanStore(importedPlanObj);
+            tvrSavePlanStore(importedPlanObj, { recordHistory: true, updateChiefSnapshot: true });
         } catch (e) { /* ignore */ }
 
         const syncClaim = document.getElementById('in-sync-claim');
@@ -4296,17 +4358,22 @@
         } catch (e) { /* ignore */ }
     }
 
-    function tvrSavePlanStore(plan) {
+    function tvrSavePlanStore(plan, opts) {
+        const o = opts || {};
         global.__tvPlanStore = plan;
         try { localStorage.setItem(TVR_STORAGE_KEY, JSON.stringify(plan)); } catch (e) { /* ignore */ }
-        tvrRecordPlanHistory(plan);
-        // หากผู้ใช้งานปัจจุบันมีตำแหน่ง "เกษตรอำเภอ" ให้บันทึกเป็นแผนเกษตรอำเภอไว้แสดงบนเว็บอัตโนมัติ
-        try {
-            const posVal = (document.getElementById('in-position')?.value || '').trim();
-            if (posVal.indexOf('เกษตรอำเภอ') !== -1 && plan && Array.isArray(plan.items) && plan.items.length) {
-                tvrSaveChiefPlanSnapshot(plan);
-            }
-        } catch (e) { /* ignore */ }
+        // บันทึกประวัติเดือนก่อนและแผนหัวหน้าเฉพาะเมื่อตั้งใจสร้าง/นำเข้าแผน (ไม่เขียนทับทุกครั้งที่แก้ชั่วคราวในช่องตาราง)
+        if (o.recordHistory) {
+            tvrRecordPlanHistory(plan);
+        }
+        if (o.updateChiefSnapshot) {
+            try {
+                const posVal = (document.getElementById('in-position')?.value || '').trim();
+                if (posVal.indexOf('เกษตรอำเภอ') !== -1 && plan && Array.isArray(plan.items) && plan.items.length) {
+                    tvrSaveChiefPlanSnapshot(plan);
+                }
+            } catch (e) { /* ignore */ }
+        }
     }
 
     let _chiefListCollapsed = true;
@@ -4460,9 +4527,11 @@
             const copy = Object.assign({}, src, { seqNum: idx + 1 });
             if (mode === 'random_tambon') {
                 const rawLoc = String(copy.locationRaw || '');
-                const rawAct = String(copy.activity || '') + ' ' + String(copy.detail || '') + ' ' + String(copy.category || '');
-                const isMeeting = /ประชุม|\bDM\b|\bWM\b|ประจำสัปดาห์|ประจำเดือนเกษตรอำเภอ|สัมมนา|District Workshop/i.test(rawAct);
-                const isOffice = isMeeting || (/สำนักงาน|สนง\./i.test(rawLoc) && !/โครงการ|เยี่ยมเยียน|ส่งเสริม|พัฒนา|ศูนย์|ทะเบียน|สุขภาพพืช|แปลงใหญ่|วิสาหกิจ|อินทรีย์|zoning/i.test(rawAct));
+                const rawCat = String(copy.category || '');
+                const rawAct = String(copy.activity || '') + ' ' + String(copy.detail || '');
+                const isTrainingOrMeeting = /TRAINING|ถ่ายทอดความรู้|ประชุม|อบรม|สัมมนา|\bDM\b|\bWM\b|ประจำสัปดาห์|ประจำเดือนเกษตรอำเภอ|District Workshop/i.test(rawCat + ' ' + rawAct);
+                const isExplicitVisit = /VISITING|เยี่ยมเยียน|ออกพื้นที่/i.test(rawCat + ' ' + rawAct);
+                const isOffice = isTrainingOrMeeting || (/สำนักงาน|สนง\./i.test(rawLoc) && !isExplicitVisit && !copy.isFieldTrip);
                 if (isOffice) {
                     copy.locationRaw = officeName;
                     copy.isFieldTrip = false;
@@ -4843,7 +4912,7 @@
 
     function syncPlanToClaim8708() {
         const plan = tvrEnsurePlanItems();
-        const fieldItems = (plan.items || []).map(function (it) {
+        const rawFieldItems = (plan.items || []).map(function (it) {
             const parsed = parseThaiDateCell(it.dateDisplay || it.dateRaw);
             const resolved = resolveTvLocationRaw(it.locationRaw);
             return Object.assign({}, it, {
@@ -4858,6 +4927,8 @@
         }).filter(function (it) { return it.isFieldTrip; }).sort(function (a, b) {
             return (a.dateIso || '9999-99-99').localeCompare(b.dateIso || '9999-99-99');
         });
+        // รวมกิจกรรมหลายรายการที่อยู่ "วันเดียวกัน" เป็น 1 แถวเดียว ป้องกันเบิกเบี้ยเลี้ยง/น้ำมันซ้ำวัน
+        const fieldItems = mergeFieldItemsByDate(rawFieldItems);
 
         if (!fieldItems.length) {
             if (typeof global.showToast === 'function') global.showToast('ไม่พบวันออกพื้นที่ในแผนสำหรับซิงก์เข้าตัวเบิก');
@@ -5186,7 +5257,7 @@
                 const isPhDeterministic = /สุขภาพพืช|แปลงพยากรณ์/i.test(String(actText || '') + ' ' + String(detText || ''));
                 const effSeed = (randomMode && !isPhDeterministic) ? Math.floor(Math.random() * 1000000) : Math.abs(seed || 0);
                 const r = global.__sidaRustWasm.resolveSidaPlace(actText, detText, tambonName, effSeed, visitCounts);
-                if (r !== undefined) return r;
+                if (r !== undefined && r !== null) return r;
             } catch (e) { /* fallback to JS */ }
         }
         const txt = (String(actText || '') + ' ' + String(detText || '')).toLowerCase();
@@ -5344,19 +5415,49 @@
         10: [13, 23],
         12: [5, 10, 31]
     };
-    // วันหยุดทางจันทรคติ (มาฆบูชา / วิสาขบูชา / อาสาฬหบูชา / เข้าพรรษา) ตามปี พ.ศ.
+    // วันหยุดทางจันทรคติ (มาฆบูชา / วิสาขบูชา / อาสาฬหบูชา / เข้าพรรษา) ตามปฏิทินราชการไทย ปี พ.ศ. 2568-2570
     const TVB_LUNAR_THAI_HOLIDAYS = {
         2568: { 2: [12], 5: [11], 7: [10, 11] },
         2569: { 3: [3], 5: [31], 7: [29, 30] },
         2570: { 2: [21], 5: [20], 7: [18, 19] }
     };
     function getThaiHolidaysWithSub(yearBE, yearCE, month) {
-        const base = new Set(TVB_FIXED_THAI_HOLIDAYS[month] || []);
-        const lunar = (TVB_LUNAR_THAI_HOLIDAYS[yearBE] && TVB_LUNAR_THAI_HOLIDAYS[yearBE][month]) || [];
-        lunar.forEach(function (d) { base.add(d); });
+        const getBaseSet = function (yBE, m) {
+            const s = new Set(TVB_FIXED_THAI_HOLIDAYS[m] || []);
+            const lunar = (TVB_LUNAR_THAI_HOLIDAYS[yBE] && TVB_LUNAR_THAI_HOLIDAYS[yBE][m]) || [];
+            lunar.forEach(function (d) { s.add(d); });
+            return s;
+        };
+        const base = getBaseSet(yearBE, month);
         const daysInMonth = new Date(yearCE, month, 0).getDate();
-        // คำนวณวันหยุดชดเชยอัตโนมัติ (เมื่อวันหยุดตรงเสาร์/อาทิตย์ → ชดเชยวันจันทร์ถัดไปที่ไม่ซ้ำ)
         const result = new Set(base);
+
+        // 1) ตรวจวันหยุดชดเชย "ข้ามเดือน" จากปลายเดือนก่อน (เช่น 31 พ.ค. 69 วิสาขบูชาตรงอาทิตย์ → ชดเชย 1 มิ.ย. 69, หรือ 31 ธ.ค. ตรงเสาร์/อาทิตย์ → ชดเชยต้น ม.ค.)
+        const prevM = month === 1 ? 12 : (month - 1);
+        const prevYBE = month === 1 ? (yearBE - 1) : yearBE;
+        const prevYCE = month === 1 ? (yearCE - 1) : yearCE;
+        const prevDaysInM = new Date(prevYCE, prevM, 0).getDate();
+        const prevBase = getBaseSet(prevYBE, prevM);
+        let rolloverCount = 0;
+        for (let pd = Math.max(1, prevDaysInM - 2); pd <= prevDaysInM; pd++) {
+            if (!prevBase.has(pd)) continue;
+            const pdow = new Date(prevYCE, prevM - 1, pd).getDay();
+            if (pdow === 0 || pdow === 6) {
+                const subDayInPrev = pd + (pdow === 6 ? 2 : 1);
+                if (subDayInPrev > prevDaysInM) rolloverCount++;
+            }
+        }
+        if (rolloverCount > 0) {
+            for (let d = 1; d <= Math.min(7, daysInMonth) && rolloverCount > 0; d++) {
+                const dow = new Date(yearCE, month - 1, d).getDay();
+                if (dow !== 0 && dow !== 6 && !result.has(d)) {
+                    result.add(d);
+                    rolloverCount--;
+                }
+            }
+        }
+
+        // 2) คำนวณวันหยุดชดเชยภายในเดือนนี้ (เมื่อวันหยุดตรงเสาร์/อาทิตย์ → ชดเชยวันทำการถัดไปที่ไม่ซ้ำ)
         Array.from(base).sort(function (a, b) { return a - b; }).forEach(function (d) {
             if (d < 1 || d > daysInMonth) return;
             const dow = new Date(yearCE, month - 1, d).getDay();
@@ -5799,7 +5900,7 @@
             fileName: 'generated_tv_plan_' + month + '_' + yearBE,
             monthHeader: 'ประจำเดือน ' + mFull[month] + ' พ.ศ. ' + yearBE,
             items: builtItems
-        });
+        }, { recordHistory: true, updateChiefSnapshot: true });
         // บันทึกประวัติเดือนนี้ไว้ใช้อ้างอิงความต่อเนื่องในเดือนถัดไป
         try {
             const histObj = JSON.parse(localStorage.getItem('sida_tv_plan_history_v1') || '{}') || {};

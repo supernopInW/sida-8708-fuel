@@ -204,7 +204,7 @@ pub fn resolve_sida_locked_place(
     }
 
     // 8) วิสาหกิจชุมชน (54 กลุ่มจริงตามทะเบียน วสช. อ.สีดา)
-    if contains_any(&txt, &["วิสาหกิจชุมชน"]) {
+    if contains_any(&txt, &["วิสาหกิจ"]) {
         let smce: Option<&[u32]> = match tam {
             "สีดา" => Some(&[3, 5, 6, 8, 10, 11]),
             "โพนทอง" => Some(&[4, 7, 10]),
@@ -223,8 +223,8 @@ pub fn resolve_sida_locked_place(
         }
     }
 
-    // 9) เกษตรแปลงใหญ่ (รวมกลุ่มเมล็ดพันธุ์ข้าว)
-    if contains_any(&txt, &["แปลงใหญ่", "เมล็ดพันธุ์ข้าว"]) {
+    // 9) เกษตรแปลงใหญ่ (รวมกลุ่มเมล็ดพันธุ์ข้าว / ศูนย์ข้าว)
+    if contains_any(&txt, &["แปลงใหญ่", "เมล็ดพันธุ์ข้าว", "ศูนย์ข้าว"]) {
         let big: Option<&[u32]> = match tam {
             "สีดา" => Some(&[5, 7, 8, 9]),
             "โพนทอง" => Some(&[4, 10]),
@@ -274,7 +274,7 @@ pub fn resolve_sida_locked_place(
                 detail: None,
             });
         }
-        if contains_any(&txt, &["zoning", "agri-map"]) {
+        if contains_any(&txt, &["zoning", "agri-map", "agrimap"]) {
             let cnt = 2 + (seed % 3) as usize; // 2-4 หมู่
             let moos = pick_from_pool(&[2, 3, 8, 9], cnt, seed, visit_counts);
             return Some(LockedPlace {
