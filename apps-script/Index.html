@@ -5001,6 +5001,14 @@ window.ORG = {
                 </div>
             </div>
 
+            <div id="tv-import-tambon-bar" class="p-2.5 rounded-lg border border-violet-300 bg-violet-50/95 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div class="text-violet-950 font-semibold">🎯 แปลงเป็นแผนตำบลของฉัน <span class="font-normal text-[11px] text-violet-800">(ใช้กิจกรรมจากไฟล์นี้ แต่สุ่มหมู่บ้านในตำบลตัวเองตามเงื่อนไขจริง + ไม่ทับชื่อผู้เบิก)</span></div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <select id="tv-import-my-tambon" class="border border-violet-300 bg-white rounded px-2 py-1 text-xs font-semibold text-violet-950 outline-none"></select>
+                    <button type="button" onclick="window.__tvDoh?.remapImportToMyTambon?.()" class="px-2.5 py-1 rounded bg-violet-700 hover:bg-violet-800 text-white text-xs font-semibold shadow-sm">🎲 แปลงเป็นตำบลฉัน</button>
+                </div>
+            </div>
+
             <div class="border border-slate-200 rounded-lg overflow-hidden">
                 <div class="overflow-x-auto max-h-[42vh]">
                     <table class="w-full text-left border-collapse text-xs">

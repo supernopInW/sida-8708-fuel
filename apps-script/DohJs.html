@@ -1828,9 +1828,89 @@
         if (optFieldOnly) optFieldOnly.checked = true;
         if (optAll) optAll.checked = false;
 
+        // เติมรายชื่อตำบลในตัวแปลงเป็นแผนตำบลของฉัน
+        const tamSel = document.getElementById('tv-import-my-tambon');
+        if (tamSel) {
+            const cfg = getActiveOrgConfig();
+            const tams = Array.isArray(cfg.tambons) ? cfg.tambons : [];
+            tamSel.innerHTML = tams.map(function (t) {
+                const sel = (t.name === 'หนองตาดใหญ่') ? ' selected' : '';
+                return '<option value="' + escHtml(t.name) + '"' + sel + '>ตำบล' + escHtml(t.name) + ' (' + (t.mooCount || 10) + ' หมู่)</option>';
+            }).join('');
+        }
+        // ถ้าผู้เบิกที่เลือกไว้ในฟอร์มไม่ใช่คนเดียวกับในไฟล์ (เช่น แนบไฟล์แผนหัวหน้า) ให้เอาติ๊ก "เติมชื่อผู้เบิก" ออกอัตโนมัติ
+        const curOfficer = (document.getElementById('in-name')?.value || '').trim();
+        const optOfficer = document.getElementById('tv-opt-officer');
+        if (optOfficer) {
+            optOfficer.checked = !(curOfficer && parsed.officerName && curOfficer !== parsed.officerName);
+        }
+
         renderTvImportRows();
         modal.hidden = false;
         modal.removeAttribute('hidden');
+    }
+
+    function remapImportToMyTambon() {
+        if (!_pendingPlan || !Array.isArray(_pendingPlan.items)) return;
+        const tamName = (document.getElementById('tv-import-my-tambon')?.value || '').trim();
+        if (!tamName) return;
+        const cfg = getActiveOrgConfig();
+        const tamObj = (cfg.tambons || []).find(function (t) { return t && t.name === tamName; }) || { name: tamName, mooCount: 10 };
+        const maxMoo = Math.max(1, parseInt(tamObj.mooCount, 10) || 10);
+
+        const optOfficer = document.getElementById('tv-opt-officer');
+        if (optOfficer) optOfficer.checked = false;
+
+        const visitCounts = {};
+        visitCounts[tamName] = {};
+        for (let m = 1; m <= maxMoo; m++) visitCounts[tamName][m] = 0;
+        const recordLoc = function (locStr) {
+            const mTam = String(locStr || '').match(/ตำบล([ก-ฮะ-์]+)/);
+            if (!mTam) return;
+            const tn = mTam[1];
+            if (!visitCounts[tn]) visitCounts[tn] = {};
+            const mMoo = String(locStr || '').match(/หมู่\s*([0-9,\s]+)/);
+            if (mMoo) {
+                (mMoo[1].match(/\d+/g) || []).forEach(function (d) {
+                    const n = parseInt(d, 10);
+                    if (n > 0) visitCounts[tn][n] = (visitCounts[tn][n] || 0) + 1;
+                });
+            }
+        };
+
+        let plantHealthIdx = 0;
+        _pendingPlan.items = _pendingPlan.items.map(function (it, idx) {
+            const copy = Object.assign({}, it);
+            if (copy.isFieldTrip) {
+                const rawAct = String(copy.activity || '') + ' ' + String(copy.detail || '');
+                const locked = resolveSidaLockedPlace(copy.activity, copy.detail, tamName, /สุขภาพพืช/i.test(rawAct) ? (plantHealthIdx++) : idx, true, visitCounts);
+                if (locked) {
+                    copy.locationRaw = locked.locationRaw;
+                    if (locked.targetCount) copy.targetCount = locked.targetCount;
+                    if (locked.detail) copy.detail = locked.detail;
+                } else {
+                    const pool = [];
+                    for (let m = 1; m <= maxMoo; m++) pool.push(m);
+                    const pickCnt = Math.min(maxMoo, Math.random() > 0.35 ? 2 : 1);
+                    const moos = pickFromPool(pool, pickCnt, idx, true, visitCounts, tamName);
+                    copy.locationRaw = 'หมู่ ' + moos.join(', ') + ' ตำบล' + tamName;
+                }
+                recordLoc(copy.locationRaw);
+                const resolved = resolveTvLocationRaw(copy.locationRaw);
+                copy.isFieldTrip = resolved.isFieldTrip;
+                copy.destOrder = resolved.destOrder;
+                copy.destText = resolved.destText;
+                copy.customStops = resolved.customStops;
+                copy.stops = resolved.stops;
+                copy.routeSummary = resolved.routeSummary;
+            }
+            return copy;
+        });
+
+        renderTvImportRows();
+        if (typeof global.showToast === 'function') {
+            global.showToast('🎲 แปลงพื้นที่เป็น "ตำบล' + tamName + '" ตามเงื่อนไขจริง (ครบทุกหมู่ + ไม่ทับชื่อผู้เบิก) เรียบร้อยแล้ว!');
+        }
     }
 
     function closeTvImportModal() {
@@ -2143,6 +2223,7 @@
         handleTvDocxInputChange: handleTvDocxInputChange,
         openTvImportModal: openTvImportModal,
         closeTvImportModal: closeTvImportModal,
+        remapImportToMyTambon: remapImportToMyTambon,
         renderTvImportRows: renderTvImportRows,
         applyTvImportSelection: applyTvImportSelection,
         markRowDohOpened: markRowDohOpened,
