@@ -4358,10 +4358,13 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
 
                 
                 <div class="bg-white p-4 rounded-lg shadow-sm border border-gray-200" data-fw-section="app">
-                    <div class="form-section-title !text-indigo-600 !border-indigo-500">✅ ผู้อนุมัติ (ช่องขวา)</div>
-                    <div class="mb-3"><label class="block text-xs text-gray-600 mb-1">ชื่อ-สกุล</label><input type="text" id="in-app-name" class="w-full border rounded px-2 py-1 text-sm outline-none"></div>
-                    <div class="mb-3"><label class="block text-xs text-gray-600 mb-1">ตำแหน่ง</label><input type="text" id="in-app-pos" class="w-full border rounded px-2 py-1 text-sm outline-none"></div>
-                    <div><label class="block text-xs text-gray-600 mb-1">วันที่</label><input type="text" id="in-app-date" class="w-full border rounded px-2 py-1 text-sm outline-none"></div>
+                    <div class="form-section-title !text-indigo-600 !border-indigo-500 flex items-center justify-between">
+                        <span>✅ ผู้อนุมัติ (ช่องขวา)</span>
+                        <button type="button" onclick="['in-app-name','in-app-pos','in-app-date'].forEach(id=>{const el=document.getElementById(id);if(el){el.value='';el.dispatchEvent(new Event('input',{bubbles:true}));}});" class="text-[10px] font-normal px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-600">ล้างให้ว่าง</button>
+                    </div>
+                    <div class="mb-3"><label class="block text-xs text-gray-600 mb-1">ชื่อ-สกุล</label><input type="text" id="in-app-name" value="" placeholder="เว้นว่างไว้ (ไม่มีชื่อ)" class="w-full border rounded px-2 py-1 text-sm outline-none"></div>
+                    <div class="mb-3"><label class="block text-xs text-gray-600 mb-1">ตำแหน่ง</label><input type="text" id="in-app-pos" value="" placeholder="เว้นว่างไว้" class="w-full border rounded px-2 py-1 text-sm outline-none"></div>
+                    <div><label class="block text-xs text-gray-600 mb-1">วันที่</label><input type="text" id="in-app-date" value="" class="w-full border rounded px-2 py-1 text-sm outline-none"></div>
                 </div>
                 
                 
@@ -18507,6 +18510,16 @@ const ORG = window.ORG || {};
         if (bossNameEl && !bossNameEl.value.trim() && ORG && ORG.bossName) bossNameEl.value = ORG.bossName;
         const bossPosEl = document.getElementById('in-boss-pos');
         if (bossPosEl && !bossPosEl.value.trim() && ORG && ORG.bossTitle) bossPosEl.value = ORG.bossTitle;
+        // ล้างค่าผู้อนุมัติ (ช่องขวา) ที่เคยถูกเติมอัตโนมัติจากไฟล์แผนครั้งก่อน ให้เว้นว่างไว้เป็นค่าเริ่มต้น
+        try {
+            if (!__sidaLS.getItem('sida_clear_auto_approver_v1')) {
+                const appNameEl = document.getElementById('in-app-name');
+                const appPosEl = document.getElementById('in-app-pos');
+                if (appNameEl) appNameEl.value = '';
+                if (appPosEl) appPosEl.value = '';
+                __sidaLS.setItem('sida_clear_auto_approver_v1', '1');
+            }
+        } catch (e) { /* ignore */ }
         if (typeof data.autoGrand === 'boolean') {
             const ag = document.getElementById('in-auto-grand');
             if (ag) ag.checked = data.autoGrand;
@@ -21703,7 +21716,7 @@ const ORG = window.ORG || {};
                 </div>
                 <div class="flex flex-wrap items-center gap-3 text-[11px] text-slate-700">
                     <label class="inline-flex items-center gap-1 cursor-pointer"><input type="checkbox" id="tv-opt-officer" checked class="rounded"> เติมชื่อผู้เบิก</label>
-                    <label class="inline-flex items-center gap-1 cursor-pointer"><input type="checkbox" id="tv-opt-approver" checked class="rounded"> เติมผู้อนุมัติ</label>
+                    <label class="inline-flex items-center gap-1 cursor-pointer"><input type="checkbox" id="tv-opt-approver" class="rounded"> เติมผู้อนุมัติ (ปกติเว้นว่าง)</label>
                     <label class="inline-flex items-center gap-1 cursor-pointer"><input type="checkbox" id="tv-opt-dates" checked class="rounded"> ตั้งช่วงวันเดินทาง+งบ</label>
                     <label class="inline-flex items-center gap-1 cursor-pointer"><input type="checkbox" id="tv-opt-keep-proof" checked class="rounded"> คงกม./รูปเดิมตามวันที่</label>
                 </div>
