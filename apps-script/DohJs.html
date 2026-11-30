@@ -2171,11 +2171,12 @@
         const fillTripDates = !!(document.getElementById('tv-opt-dates')?.checked);
         const keepExistingByDate = !!(document.getElementById('tv-opt-keep-proof')?.checked);
 
-        // เก็บกม./รูป/เวลาที่กรอกไว้แล้วในตารางเดิม (จับคู่ตามวันที่)
+        // เก็บกม./รูป/เวลาที่กรอกไว้แล้วในตารางเดิม (จับคู่ตามวันที่แบบ normalize ไม่พลาดแม้เป็นเลขไทย/เว้นวรรคต่างกัน)
         const existingMap = {};
         if (keepExistingByDate) {
             document.querySelectorAll('#travel-days-list .travel-day-row').forEach(function (r) {
-                const k = (r.querySelector('.day-date')?.value || '').trim();
+                const rawK = (r.querySelector('.day-date')?.value || '').trim();
+                const k = tvrNormDateKey(rawK) || rawK;
                 if (!k) return;
                 existingMap[k] = {
                     km: r.querySelector('.day-km')?.value || '',
@@ -2258,7 +2259,8 @@
         if (list && typeof global.createTravelDayRow === 'function') {
             list.innerHTML = '';
             selected.forEach(function (it, i) {
-                const prev = existingMap[it.dateDisplay] || null;
+                const normKey = tvrNormDateKey(it.dateDisplay) || it.dateDisplay;
+                const prev = existingMap[normKey] || existingMap[it.dateDisplay] || null;
                 let tOut = '09.00';
                 let tIn = '16.00';
                 if (prev && prev.out && prev.inn) {
@@ -4262,9 +4264,42 @@
         renderChiefPlanPanel();
     }
 
+    function tvrRecordPlanHistory(plan) {
+        try {
+            if (!plan || !Array.isArray(plan.items) || !plan.items.length) return;
+            const curOff = (plan.officerName || document.getElementById('in-name-custom')?.value || document.getElementById('in-name')?.value || 'default').trim() || 'default';
+            const mFullMap = { 'มกราคม': 1, 'กุมภาพันธ์': 2, 'มีนาคม': 3, 'เมษายน': 4, 'พฤษภาคม': 5, 'มิถุนายน': 6, 'กรกฎาคม': 7, 'สิงหาคม': 8, 'กันยายน': 9, 'ตุลาคม': 10, 'พฤศจิกายน': 11, 'ธันวาคม': 12 };
+            let ymKey = '';
+            for (let i = 0; i < plan.items.length; i++) {
+                const it = plan.items[i];
+                const p = it && (it.dateParsed || parseThaiDateCell(it.dateDisplay || it.dateRaw));
+                if (p && p.yearBE && p.monthFull && mFullMap[p.monthFull]) {
+                    ymKey = String(p.yearBE) + '-' + String(mFullMap[p.monthFull]).padStart(2, '0');
+                    break;
+                }
+                const isoM = String(it && it.dateIso || '').match(/^(\d{4})-(\d{2})-\d{2}$/);
+                if (isoM) {
+                    ymKey = String(parseInt(isoM[1], 10) + 543) + '-' + isoM[2];
+                    break;
+                }
+            }
+            if (!ymKey) return;
+            const histObj = JSON.parse(localStorage.getItem('sida_tv_plan_history_v1') || '{}') || {};
+            histObj[curOff + '::' + ymKey] = plan.items.map(function (it) {
+                return { activity: it.activity || '', detail: it.detail || '', locationRaw: it.locationRaw || '' };
+            });
+            const allHKeys = Object.keys(histObj);
+            if (allHKeys.length > 24) {
+                allHKeys.sort().slice(0, allHKeys.length - 24).forEach(function (dk) { delete histObj[dk]; });
+            }
+            localStorage.setItem('sida_tv_plan_history_v1', JSON.stringify(histObj));
+        } catch (e) { /* ignore */ }
+    }
+
     function tvrSavePlanStore(plan) {
         global.__tvPlanStore = plan;
         try { localStorage.setItem(TVR_STORAGE_KEY, JSON.stringify(plan)); } catch (e) { /* ignore */ }
+        tvrRecordPlanHistory(plan);
         // หากผู้ใช้งานปัจจุบันมีตำแหน่ง "เกษตรอำเภอ" ให้บันทึกเป็นแผนเกษตรอำเภอไว้แสดงบนเว็บอัตโนมัติ
         try {
             const posVal = (document.getElementById('in-position')?.value || '').trim();
@@ -4289,7 +4324,25 @@
         const cfg = getActiveOrgConfig();
         const tambons = Array.isArray(cfg.tambons) ? cfg.tambons : [];
         const prev = sel.value;
-        let opts = '<option value="__ALL__">ทุกตำบลในอำเภอ (' + tambons.length + ' ตำบล)</option>';
+        // ตรวจตำบลรับผิดชอบของเจ้าหน้าที่ปัจจุบัน (เช่น จักกฤษณ์ = โนนประดู่,โพนทอง) เพื่อคงตัวเลือกหลายตำบลไว้ไม่ให้ถูกล้างทิ้ง
+        const curOff = (document.getElementById('in-name-custom')?.value || document.getElementById('in-name')?.value || '').trim();
+        const orgPeople = (global.ORG && Array.isArray(global.ORG.people)) ? global.ORG.people : [];
+        const pObj = orgPeople.find(function (p) { return p && p.name === curOff; });
+        const multiVal = (pObj && Array.isArray(pObj.tambons) && pObj.tambons.length > 1 && pObj.tambons.length < tambons.length)
+            ? pObj.tambons.join(',')
+            : '';
+
+        let opts = '';
+        if (multiVal) {
+            opts += '<option value="' + escHtml(multiVal) + '">ต.' + escHtml(pObj.tambons.join(' + ต.')) + '</option>';
+        }
+        if (prev && prev.indexOf(',') !== -1 && prev !== multiVal) {
+            const prevParts = prev.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+            if (prevParts.length > 1) {
+                opts += '<option value="' + escHtml(prev) + '">ต.' + escHtml(prevParts.join(' + ต.')) + '</option>';
+            }
+        }
+        opts += '<option value="__ALL__">ทุกตำบลในอำเภอ (' + tambons.length + ' ตำบล)</option>';
         tambons.forEach(function (t) {
             if (!t || !t.name) return;
             opts += '<option value="' + escHtml(t.name) + '">ตำบล' + escHtml(t.name) + '</option>';
@@ -4297,6 +4350,10 @@
         sel.innerHTML = opts;
         if (prev && Array.from(sel.options).some(function (o) { return o.value === prev; })) {
             sel.value = prev;
+        } else if (multiVal) {
+            sel.value = multiVal;
+        } else if (pObj && Array.isArray(pObj.tambons) && pObj.tambons.length === 1 && Array.from(sel.options).some(function (o) { return o.value === pObj.tambons[0]; })) {
+            sel.value = pObj.tambons[0];
         }
     }
 
@@ -4450,6 +4507,36 @@
         };
         global.__tvPlanStore = newPlan;
         try { localStorage.setItem(TVR_STORAGE_KEY, JSON.stringify(newPlan)); } catch (e) { /* ignore */ }
+        tvrRecordPlanHistory(newPlan);
+        // อัปเดตเดือน/ปีเอกสาร + วันออก-วันกลับในแบบ 8708 ให้ตรงกับแผนที่ดึงมาด้วย
+        try {
+            const datedItems = newItems.filter(function (it) { return it && it.isFieldTrip && it.dateParsed && it.dateParsed.day && it.dateParsed.monthFull && it.dateParsed.yearBE; })
+                .sort(function (a, b) { return (a.dateIso || '').localeCompare(b.dateIso || ''); });
+            const anyDated = datedItems.length ? datedItems : newItems.filter(function (it) { return it && it.dateParsed && it.dateParsed.monthFull && it.dateParsed.yearBE; });
+            if (anyDated.length) {
+                const firstP = anyDated[0].dateParsed;
+                const lastP = anyDated[anyDated.length - 1].dateParsed;
+                const mFullIdx = ['', 'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'].indexOf(firstP.monthFull);
+                const yCE = firstP.yearBE > 2400 ? (firstP.yearBE - 543) : firstP.yearBE;
+                const maxD = mFullIdx > 0 ? new Date(yCE, mFullIdx, 0).getDate() : 30;
+                const docM = document.getElementById('in-doc-month');
+                const docY = document.getElementById('in-doc-year');
+                const docD = document.getElementById('in-doc-day');
+                if (docM) docM.value = firstP.monthFull;
+                if (docY) docY.value = String(firstP.yearBE);
+                if (docD) docD.value = String(maxD);
+                const depD = document.getElementById('in-dep-day');
+                const depMy = document.getElementById('in-dep-my');
+                const retD = document.getElementById('in-ret-day');
+                const retMy = document.getElementById('in-ret-my');
+                if (depD) depD.value = String(firstP.day);
+                if (depMy) depMy.value = firstP.monthFull + ' ' + firstP.yearBE;
+                if (retD) retD.value = String(lastP.day);
+                if (retMy) retMy.value = lastP.monthFull + ' ' + lastP.yearBE;
+                if (typeof global.updatePreview === 'function') global.updatePreview();
+                if (typeof global.scheduleSave === 'function') global.scheduleSave();
+            }
+        } catch (e) { /* ignore */ }
         renderTvPlan();
         renderTvReport(true);
         refreshPlanLinkBanner();
@@ -4676,6 +4763,40 @@
                 if (typeof global.updatePreview === 'function') global.updatePreview();
                 if (typeof global.scheduleSave === 'function') global.scheduleSave();
                 if (typeof global.showToast === 'function') global.showToast('อัปเดตแผนและลิงก์เข้าตัวเบิก 8708 + บก.111 เรียบร้อยแล้ว');
+            } else if (field === 'location' && it.isFieldTrip && typeof global.createTravelDayRow === 'function') {
+                // กรณีเปลี่ยนจากวันประชุม สนง. เป็นวันออกพื้นที่ และยังไม่มีแถวใน 8708 → สร้างแถวใหม่เข้าตัวเบิกให้อัตโนมัติ
+                const list = document.getElementById('travel-days-list');
+                if (list) {
+                    const resolved = resolveTvLocationRaw(it.locationRaw);
+                    const newRow = global.createTravelDayRow({
+                        date: it.dateDisplay || it.dateRaw,
+                        out: '09.00',
+                        inn: '16.00',
+                        sum: '7.00',
+                        dest: resolved.destText,
+                        destOrder: resolved.destOrder,
+                        customStops: resolved.customStops,
+                        fuel: true,
+                        fuelUser: '1'
+                    });
+                    list.appendChild(newRow);
+                    // เรียงแถวตามวันที่ใหม่ให้เป็นระเบียบ
+                    const allRows = Array.from(list.querySelectorAll('.travel-day-row'));
+                    allRows.sort(function (a, b) {
+                        const pa = parseThaiDateCell(a.querySelector('.day-date')?.value || '');
+                        const pb = parseThaiDateCell(b.querySelector('.day-date')?.value || '');
+                        return (pa.iso || '9999-99-99').localeCompare(pb.iso || '9999-99-99');
+                    });
+                    allRows.forEach(function (r, idx) {
+                        list.appendChild(r);
+                        const num = r.querySelector('.row-num');
+                        if (num) num.textContent = (idx + 1) + '.';
+                    });
+                    if (typeof global.syncRowsToSummaryAndTotals === 'function') global.syncRowsToSummaryAndTotals();
+                    if (typeof global.updatePreview === 'function') global.updatePreview();
+                    if (typeof global.scheduleSave === 'function') global.scheduleSave();
+                    if (typeof global.showToast === 'function') global.showToast('เพิ่มวันออกพื้นที่เข้าตัวเบิก 8708 + บก.111 ให้อัตโนมัติแล้ว');
+                }
             }
         }
         // อัปเดตรายงานผล T&V ให้ตรงกันทันที
@@ -5062,7 +5183,8 @@
         if (!cfg || !cfg.isSida) return null;
         if (global.__sidaRustWasm && global.__sidaRustWasm.isActive()) {
             try {
-                const effSeed = randomMode ? Math.floor(Math.random() * 1000000) : Math.abs(seed || 0);
+                const isPhDeterministic = /สุขภาพพืช|แปลงพยากรณ์/i.test(String(actText || '') + ' ' + String(detText || ''));
+                const effSeed = (randomMode && !isPhDeterministic) ? Math.floor(Math.random() * 1000000) : Math.abs(seed || 0);
                 const r = global.__sidaRustWasm.resolveSidaPlace(actText, detText, tambonName, effSeed, visitCounts);
                 if (r !== undefined) return r;
             } catch (e) { /* fallback to JS */ }
@@ -5792,17 +5914,19 @@
             'มกราคม': 1, 'กุมภาพันธ์': 2, 'มีนาคม': 3, 'เมษายน': 4, 'พฤษภาคม': 5, 'มิถุนายน': 6,
             'กรกฎาคม': 7, 'สิงหาคม': 8, 'กันยายน': 9, 'ตุลาคม': 10, 'พฤศจิกายน': 11, 'ธันวาคม': 12
         };
-        let monthFull = '';
-        let yearBE = 2569;
-        const firstP = plan.items[0] && plan.items[0].dateParsed;
-        if (firstP && firstP.monthFull) {
-            monthFull = firstP.monthFull;
-            yearBE = firstP.yearBE || 2569;
+        const nowD = new Date();
+        const mNamesArr = ['', 'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+        let monthFull = (document.getElementById('in-doc-month')?.value || '').trim() || mNamesArr[nowD.getMonth() + 1] || 'มกราคม';
+        let yearBE = parseInt((document.getElementById('in-doc-year')?.value || '').replace(/[๐-๙]/g, function (c) { return String('๐๑๒๓๔๕๖๗๘๙'.indexOf(c)); }).replace(/\D+/g, ''), 10) || (nowD.getFullYear() + 543);
+        const firstDatedItem = plan.items.find(function (it) { return it && it.dateParsed && it.dateParsed.monthFull; }) || null;
+        if (firstDatedItem && firstDatedItem.dateParsed && firstDatedItem.dateParsed.monthFull) {
+            monthFull = firstDatedItem.dateParsed.monthFull;
+            if (firstDatedItem.dateParsed.yearBE) yearBE = firstDatedItem.dateParsed.yearBE;
         } else {
             const m = String(meta.monthYear || '').match(/ประจำเดือน\s+([ก-ฮ]+)\s+พ\.ศ\.\s*(\d{4})/);
-            if (m) { monthFull = m[1]; yearBE = parseInt(m[2], 10) || 2569; }
+            if (m) { monthFull = m[1]; yearBE = parseInt(m[2], 10) || yearBE; }
         }
-        const mNum = mFullMap[monthFull] || 11;
+        const mNum = mFullMap[monthFull] || (nowD.getMonth() + 1);
         // ปีงบประมาณไทย: ต.ค. (10), พ.ย. (11), ธ.ค. (12) = พ.ศ. + 1
         const fiscalYearBE = (mNum >= 10) ? (yearBE + 1) : yearBE;
 
@@ -5830,7 +5954,7 @@
             };
         });
 
-        const isChiefOfficer = String(meta.officerPos || '').indexOf('เกษตรอำเภอ') !== -1;
+        const isChiefOfficer = !!(meta.isChiefAuthor || String(meta.officerPos || '').indexOf('เกษตรอำเภอ') !== -1);
         const tvApproverName = isChiefOfficer
             ? ((meta.officerName && meta.officerName.indexOf('....') === -1) ? meta.officerName : (meta.bossName || ''))
             : (meta.bossName || '');

@@ -63,6 +63,26 @@ fn contains_any(text: &str, patterns: &[&str]) -> bool {
     patterns.iter().any(|p| text.contains(p))
 }
 
+fn contains_ascii_word(text: &str, word: &str) -> bool {
+    if word.is_empty() {
+        return false;
+    }
+    let bytes = text.as_bytes();
+    let wlen = word.len();
+    let mut start = 0;
+    while let Some(rel) = text[start..].find(word) {
+        let idx = start + rel;
+        let before_ok = idx == 0 || !bytes[idx - 1].is_ascii_alphanumeric();
+        let after_idx = idx + wlen;
+        let after_ok = after_idx >= bytes.len() || !bytes[after_idx].is_ascii_alphanumeric();
+        if before_ok && after_ok {
+            return true;
+        }
+        start = idx + 1;
+    }
+    false
+}
+
 /// ตัดสินพิกัดจริงของกิจกรรมในอำเภอสีดา (ตรงตามเงื่อนไขจริง 100%)
 pub fn resolve_sida_locked_place(
     act_text: &str,
@@ -144,15 +164,14 @@ pub fn resolve_sida_locked_place(
 
     // 6) เกษตรอินทรีย์ & พัฒนา/ยกระดับคุณภาพมาตรฐานสินค้าเกษตร (GAP): 3-4 หมู่ บ้านละ 5 คน
     if !tam.is_empty()
-        && contains_any(
+        && (contains_any(
             &txt,
             &[
                 "เกษตรอินทรีย์",
                 "พัฒนาคุณภาพสินค้าเกษตร",
                 "ยกระดับคุณภาพมาตรฐานสินค้าเกษตร",
-                "gap",
             ],
-        )
+        ) || contains_ascii_word(&txt, "gap"))
     {
         let max_moo = tambon_moo_count(tam);
         let pool: Vec<u32> = (1..=max_moo).collect();

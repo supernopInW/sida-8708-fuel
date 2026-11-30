@@ -34,14 +34,14 @@ fn read_thai_int(n: u64) -> String {
         let mut s = read_thai_int(high);
         s.push_str("ล้าน");
         if low > 0 {
-            s.push_str(&read_thai_under_million(low));
+            s.push_str(&read_thai_under_million(low, true));
         }
         return s;
     }
-    read_thai_under_million(n)
+    read_thai_under_million(n, false)
 }
 
-fn read_thai_under_million(n: u64) -> String {
+fn read_thai_under_million(n: u64, has_higher: bool) -> String {
     const DIGITS: [&str; 10] = [
         "", "หนึ่ง", "สอง", "สาม", "สี่", "ห้า", "หก", "เจ็ด", "แปด", "เก้า",
     ];
@@ -58,7 +58,7 @@ fn read_thai_under_million(n: u64) -> String {
         if d == 0 {
             continue;
         }
-        if pos == 0 && d == 1 && len > 1 {
+        if pos == 0 && d == 1 && (len > 1 || has_higher) {
             out.push_str("เอ็ด");
         } else if pos == 1 && d == 2 {
             out.push_str("ยี่สิบ");
@@ -106,7 +106,7 @@ mod tests {
         assert_eq!(to_thai_baht_text(121.0), "หนึ่งร้อยยี่สิบเอ็ดบาทถ้วน");
         assert_eq!(to_thai_baht_text(251.50), "สองร้อยห้าสิบเอ็ดบาทห้าสิบสตางค์");
         assert_eq!(to_thai_baht_text(1440.0), "หนึ่งพันสี่ร้อยสี่สิบบาทถ้วน");
-        assert_eq!(to_thai_baht_text(1_000_001.0), "หนึ่งล้านหนึ่งบาทถ้วน");
+        assert_eq!(to_thai_baht_text(1_000_001.0), "หนึ่งล้านเอ็ดบาทถ้วน");
     }
 
     #[test]
