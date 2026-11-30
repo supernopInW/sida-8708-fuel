@@ -4370,9 +4370,10 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
                 
                 <div class="bg-white p-4 rounded-lg shadow-sm border border-gray-200" data-fw-section="boss">
                     <div class="form-section-title !text-green-600 !border-green-500">✅ เกษตรอำเภอ / นายอำเภอ</div>
+                    <div id="boss-active-signer-badge" class="mb-2.5 px-2 py-1 rounded bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-900 leading-snug"></div>
                     <div class="mb-3"><label class="block text-xs text-gray-600 mb-1">ชื่อ-สกุล (เกษตรอำเภอ)</label><input type="text" id="in-boss-name" value="" class="w-full border rounded px-2 py-1 text-sm outline-none"></div>
                     <div class="mb-3"><label class="block text-xs text-gray-600 mb-1">ตำแหน่ง</label><input type="text" id="in-boss-pos" value="" class="w-full border rounded px-2 py-1 text-sm outline-none"></div>
-                    <div class="mb-3"><label class="block text-xs text-gray-600 mb-1">ชื่อนายอำเภอ <span class="text-[10px] text-slate-400">(ใช้ลงนามด้านขวาเมื่อเกษตรอำเภอเป็นผู้ทำแผน T&amp;V)</span></label><input type="text" id="in-district-chief-name" value="" placeholder="พิมพ์ชื่อ-สกุล นายอำเภอ (เพิ่มเอง)" oninput="window.__tvReport?.setDistrictChiefName?.(this.value)" class="w-full border rounded px-2 py-1 text-sm outline-none focus:border-green-600"></div>
+                    <div class="mb-3"><label class="block text-xs text-gray-600 mb-1">ชื่อนายอำเภอ <span class="text-[10px] text-slate-400">(สลับใช้ลงนามอัตโนมัติเมื่อเกษตรอำเภอเป็นผู้ขอ)</span></label><input type="text" id="in-district-chief-name" value="" placeholder="เช่น นางกนิฏฐี สุนทรเกศ" oninput="window.__tvReport?.setDistrictChiefName?.(this.value)" class="w-full border rounded px-2 py-1 text-sm outline-none focus:border-green-600"></div>
                     <div><label class="block text-xs text-gray-600 mb-1">วันที่</label><input type="text" id="in-boss-date" class="w-full border rounded px-2 py-1 text-sm outline-none"></div>
                 </div>
 
@@ -8116,6 +8117,7 @@ window.ORG = {
         try { localStorage.setItem(DISTRICT_CHIEF_STORAGE_KEY, clean); } catch (e) { /* ignore */ }
         const inp = document.getElementById('in-district-chief-name');
         if (inp && inp.value !== clean) inp.value = clean;
+        if (typeof global.updatePreview === 'function') global.updatePreview();
         renderTvPlan();
         renderTvReport(false);
     }
@@ -8128,7 +8130,7 @@ window.ORG = {
         const officerPos = (document.getElementById('in-position')?.value || '').trim() || 'นักวิชาการส่งเสริมการเกษตรปฏิบัติการ';
         const bossName = (document.getElementById('in-boss-name')?.value || document.getElementById('in-app-name')?.value || '').trim() || '....................................';
         const bossPos = (document.getElementById('in-boss-pos')?.value || document.getElementById('in-app-pos')?.value || '').trim() || ('เกษตรอำเภอ' + cfg.amphoe);
-        const isChiefAuthor = officerPos.indexOf('เกษตรอำเภอ') !== -1;
+        const isChiefAuthor = officerPos.indexOf('เกษตรอำเภอ') !== -1 || (bossName && bossName.indexOf('....') === -1 && officerName === bossName);
         const dcName = getDistrictChiefName();
         const leftPos = isChiefAuthor
             ? (officerPos === 'เกษตรอำเภอ' ? ('เกษตรอำเภอ' + cfg.amphoe) : officerPos)
@@ -18191,9 +18193,35 @@ const ORG = window.ORG || {};
         setLine('dyn-app-pos-line', getV('in-app-pos'), '..............................................................');
         setLine('dyn-app-date-line', getV('in-app-date'), '..................................................................');
 
-        setT('dyn-boss-name', getV('in-boss-name') || '...............................................................');
-        setT('dyn-boss-pos', getV('in-boss-pos') || '..............................................................');
+        const _posForBoss = (getV('in-position') || '').trim();
+        const _nameForBoss = (getV('in-name-custom') || getV('in-name') || '').trim();
+        const _bossNameRaw = (getV('in-boss-name') || (ORG && ORG.bossName) || '').trim();
+        const _isChiefRequester = _posForBoss.indexOf('เกษตรอำเภอ') !== -1 || (_bossNameRaw && _nameForBoss === _bossNameRaw);
+        const _amphoeBoss = (getV('in-amphoe') || (ORG && ORG.amphoe) || 'สีดา').trim();
+        let _dcNameNow = (getV('in-district-chief-name') || '').trim();
+        if (!_dcNameNow) {
+            try { _dcNameNow = (localStorage.getItem('sida_district_chief_name_v1') || '').trim(); } catch (e) { /* ignore */ }
+        }
+        if (!_dcNameNow && _amphoeBoss === 'สีดา') _dcNameNow = 'นางกนิฏฐี สุนทรเกศ';
+        const _activeBossName = _isChiefRequester
+            ? (_dcNameNow || '...............................................................')
+            : (getV('in-boss-name') || '...............................................................');
+        const _activeBossPos = _isChiefRequester
+            ? ('นายอำเภอ' + _amphoeBoss)
+            : (getV('in-boss-pos') || ('เกษตรอำเภอ' + _amphoeBoss));
+        setT('dyn-boss-name', _activeBossName);
+        setT('dyn-boss-pos', _activeBossPos);
         setLine('dyn-boss-date-line', getV('in-boss-date'), '..................................................................');
+        const _bossBadge = document.getElementById('boss-active-signer-badge');
+        if (_bossBadge) {
+            if (_isChiefRequester) {
+                _bossBadge.className = 'mb-2.5 px-2 py-1 rounded bg-violet-50 border border-violet-200 text-[11px] text-violet-900 leading-snug';
+                _bossBadge.innerHTML = '👔 ผู้ขอคือ <b>เกษตรอำเภอ</b> → ลงนามเป็น <b>' + escHtml(_activeBossPos) + '</b> (' + escHtml(_dcNameNow || 'กรอกชื่อนายอำเภอด้านล่าง') + ')';
+            } else {
+                _bossBadge.className = 'mb-2.5 px-2 py-1 rounded bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-900 leading-snug';
+                _bossBadge.innerHTML = '📋 ผู้ขอคือ <b>เจ้าหน้าที่ตำบล</b> → ลงนามเป็น <b>' + escHtml(_activeBossPos) + '</b> (' + escHtml(getV('in-boss-name') || '-') + ')';
+            }
+        }
 
         
         setLine('dyn-rec-day-line', getV('in-rec-day'), '..........');
@@ -18510,6 +18538,13 @@ const ORG = window.ORG || {};
         if (bossNameEl && !bossNameEl.value.trim() && ORG && ORG.bossName) bossNameEl.value = ORG.bossName;
         const bossPosEl = document.getElementById('in-boss-pos');
         if (bossPosEl && !bossPosEl.value.trim() && ORG && ORG.bossTitle) bossPosEl.value = ORG.bossTitle;
+        const dcNameEl = document.getElementById('in-district-chief-name');
+        if (dcNameEl && !dcNameEl.value.trim()) {
+            let savedDc = '';
+            try { savedDc = (localStorage.getItem('sida_district_chief_name_v1') || '').trim(); } catch (e) { /* ignore */ }
+            if (savedDc) dcNameEl.value = savedDc;
+            else if (!ORG || ORG.amphoe === 'สีดา') dcNameEl.value = 'นางกนิฏฐี สุนทรเกศ';
+        }
         // ล้างค่าผู้อนุมัติ (ช่องขวา) ที่เคยถูกเติมอัตโนมัติจากไฟล์แผนครั้งก่อน ให้เว้นว่างไว้เป็นค่าเริ่มต้น
         try {
             if (!__sidaLS.getItem('sida_clear_auto_approver_v1')) {
@@ -19419,6 +19454,13 @@ const ORG = window.ORG || {};
         setIf('in-vehicle-reg', O.vehicleReg || '');
         setIf('in-boss-name', O.bossName || '');
         setIf('in-boss-pos', O.bossTitle || '');
+        const dcInitEl = document.getElementById('in-district-chief-name');
+        if (dcInitEl && !dcInitEl.value.trim()) {
+            let savedDc = '';
+            try { savedDc = (localStorage.getItem('sida_district_chief_name_v1') || '').trim(); } catch (e) { /* ignore */ }
+            if (savedDc) dcInitEl.value = savedDc;
+            else if (!O.amphoe || O.amphoe === 'สีดา') dcInitEl.value = 'นางกนิฏฐี สุนทรเกศ';
+        }
         setIf('in-chk-name', O.checkerName || '');
         setIf('in-chk-pos', O.checkerPos || 'เจ้าพนักงานธุรการ');
         if (typeof onPersonChange === 'function' && nameSel && nameSel.value) onPersonChange();

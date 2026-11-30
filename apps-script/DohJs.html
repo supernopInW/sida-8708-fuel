@@ -2961,6 +2961,7 @@
         try { localStorage.setItem(DISTRICT_CHIEF_STORAGE_KEY, clean); } catch (e) { /* ignore */ }
         const inp = document.getElementById('in-district-chief-name');
         if (inp && inp.value !== clean) inp.value = clean;
+        if (typeof global.updatePreview === 'function') global.updatePreview();
         renderTvPlan();
         renderTvReport(false);
     }
@@ -2973,7 +2974,7 @@
         const officerPos = (document.getElementById('in-position')?.value || '').trim() || 'นักวิชาการส่งเสริมการเกษตรปฏิบัติการ';
         const bossName = (document.getElementById('in-boss-name')?.value || document.getElementById('in-app-name')?.value || '').trim() || '....................................';
         const bossPos = (document.getElementById('in-boss-pos')?.value || document.getElementById('in-app-pos')?.value || '').trim() || ('เกษตรอำเภอ' + cfg.amphoe);
-        const isChiefAuthor = officerPos.indexOf('เกษตรอำเภอ') !== -1;
+        const isChiefAuthor = officerPos.indexOf('เกษตรอำเภอ') !== -1 || (bossName && bossName.indexOf('....') === -1 && officerName === bossName);
         const dcName = getDistrictChiefName();
         const leftPos = isChiefAuthor
             ? (officerPos === 'เกษตรอำเภอ' ? ('เกษตรอำเภอ' + cfg.amphoe) : officerPos)
