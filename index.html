@@ -10102,19 +10102,47 @@ window.ORG = {
             }
         }
 
+        // 1.9) วิสาหกิจชุมชน อ.สีดา (ตามทะเบียนจริง SMCE ครบทั้ง 5 ตำบล 54 แห่ง ณ 18 พ.ย. 2569)
+        if (/วิสาหกิจ/.test(txt)) {
+            const smceMap = {
+                'สีดา': [3, 5, 6, 8, 10, 11],
+                'โพนทอง': [4, 7, 10],
+                'โนนประดู่': [1, 3, 4, 5, 6, 8, 9, 10],
+                'สามเมือง': [3, 4, 6],
+                'หนองตาดใหญ่': [1, 3, 4, 5, 6, 9]
+            };
+            const tKey = String(tambonName || '').trim();
+            if (smceMap[tKey]) {
+                const moos = pickFromPool(smceMap[tKey], Math.min(2, smceMap[tKey].length), seed, randomMode, visitCounts, tKey);
+                return { locationRaw: 'หมู่ ' + moos.join(', ') + ' ตำบล' + tKey, targetCount: '30' };
+            }
+        }
+
+        // 1.10) เกษตรแปลงใหญ่ อ.สีดา (ตามทะเบียนจริงครบทั้ง 5 ตำบล)
+        if (/แปลงใหญ่|เมล็ดพันธุ์ข้าว|ศูนย์ข้าว/.test(txt)) {
+            const bigPlotMap = {
+                'สีดา': [5, 6, 8],
+                'โพนทอง': [10],
+                'โนนประดู่': [8],
+                'สามเมือง': [3],
+                'หนองตาดใหญ่': [5, 6]
+            };
+            const tKey = String(tambonName || '').trim();
+            if (bigPlotMap[tKey]) {
+                const moos = pickFromPool(bigPlotMap[tKey], 1, seed, randomMode, visitCounts, tKey);
+                return { locationRaw: 'หมู่ ' + moos.join(', ') + ' ตำบล' + tKey, targetCount: '30' };
+            }
+        }
+
         // 2) เงื่อนไขล็อกเฉพาะตำบลหนองตาดใหญ่
         if (String(tambonName || '').trim() === 'หนองตาดใหญ่') {
-            if (/แปลงใหญ่|เมล็ดพันธุ์ข้าว|ศูนย์ข้าว/.test(txt)) {
-                const moos = pickFromPool([5, 6], 1, seed, randomMode, visitCounts, 'หนองตาดใหญ่');
-                return { locationRaw: 'หมู่ ' + moos.join(', ') + ' ตำบลหนองตาดใหญ่', targetCount: '30' };
-            }
             if (/smart farmer|ysf|young smart/.test(txt)) {
                 const pickCnt = Math.random() > 0.35 ? 2 : 1; // สุ่ม 1-2 บ้านในหมู่ 3, 5 (ไปพร้อมกันได้)
                 const moos = pickFromPool([3, 5], pickCnt, seed, true, visitCounts, 'หนองตาดใหญ่');
                 const cnt = moos.length === 2 ? '3' : (moos[0] === 3 ? '2' : '1');
                 return { locationRaw: 'หมู่ ' + moos.join(', ') + ' ตำบลหนองตาดใหญ่', targetCount: cnt };
             }
-            if (/วิสาหกิจ|แม่บ้าน|กลุ่มเกษตรกร/.test(txt)) {
+            if (/แม่บ้าน|กลุ่มเกษตรกร/.test(txt)) {
                 const moos = pickFromPool([2, 3, 4, 5, 8, 9], 2, seed, randomMode, visitCounts, 'หนองตาดใหญ่');
                 return { locationRaw: 'หมู่ ' + moos.join(', ') + ' ตำบลหนองตาดใหญ่', targetCount: '30' };
             }
