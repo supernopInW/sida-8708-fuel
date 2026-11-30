@@ -148,6 +148,7 @@
             day: day,
             monthIdx: mIdx,
             yearBE: yearBE,
+            monthAbbr: abbr,
             monthFull: fullM,
             display8708: day + ' ' + abbr + ' ' + yy,
             fullDate: day + ' ' + fullM + ' ' + yearBE,
@@ -3585,9 +3586,11 @@
     function buildChiefPresetPlan(yearBE, monthNum, monthAbbr, monthFull, rowsSpec) {
         const yearCE = yearBE - 543;
         const y2 = String(yearBE).slice(-2);
+        const safeAbbr = monthAbbr || THAI_ABBR[(monthNum || 1) - 1] || '';
+        const safeFull = monthFull || THAI_FULL[(monthNum || 1) - 1] || '';
         return {
             chiefName: 'นางอรอนงค์ สูญกลาง',
-            monthHeader: 'ประจำเดือน ' + monthFull + ' พ.ศ. ' + yearBE,
+            monthHeader: 'ประจำเดือน ' + safeFull + ' พ.ศ. ' + yearBE,
             isPreset: true,
             presetKey: yearBE + '-' + String(monthNum).padStart(2, '0'),
             items: rowsSpec.map(function (r, idx) {
@@ -3599,7 +3602,7 @@
                 const loc = r[4] || SIDA_ALL_TAMBONS_LOC;
                 const target = String(r[5] || '10');
                 const isField = (r[1] !== 'T');
-                const dDisp = d + ' ' + monthAbbr + ' ' + y2;
+                const dDisp = d + ' ' + safeAbbr + ' ' + y2;
                 const dIso = String(yearCE).padStart(4, '0') + '-' + String(monthNum).padStart(2, '0') + '-' + String(d).padStart(2, '0');
                 return {
                     seqNum: idx + 1,
@@ -3609,7 +3612,7 @@
                     dateDisplay: dDisp,
                     dateRaw: dDisp,
                     dateIso: dIso,
-                    dateParsed: { day: d, monthAbbr: monthAbbr, monthFull: monthFull, yearBE: yearBE },
+                    dateParsed: { day: d, monthAbbr: safeAbbr, monthFull: safeFull, yearBE: yearBE },
                     locationRaw: loc,
                     targetCount: target,
                     note: '',
