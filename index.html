@@ -7084,6 +7084,127 @@ window.ORG = {
         }
     }
 
+    /**
+     * ตรวจสอบและปรับแก้แผนที่อัปโหลด/นำเข้าให้ตรงตามเงื่อนไข อ.สีดา โดยอัตโนมัติ:
+     * - กิจกรรมสุขภาพพืช / แปลงพยากรณ์ ต้องอยู่ระหว่างวันที่ 13-20 ของเดือน แยก 2 วัน วันละ 1 จุด ครบทั้ง 2 จุด (หมู่ 7 ต.โพนทอง และ หมู่ 3 ต.สามเมือง)
+     *   หากไฟล์ที่อัปโหลดลงไว้นอกช่วง 13-20 หรือมีแค่ 1 วัน ระบบจะสลับวัน/เพิ่มจุดที่ 2 ให้อยู่ในช่วง 13-20 ครบทั้ง 2 จุดอัตโนมัติ
+     */
+    function enforceSidaPlanCompliance(items, targetTams, visitCounts) {
+        const cfg = getActiveOrgConfig();
+        if (!cfg || !cfg.isSida || !Array.isArray(items) || !items.length) return items;
+
+        const isPhItem = function (it) {
+            return /สุขภาพพืช|แปลงพยากรณ์/i.test(String(it.activity || '') + ' ' + String(it.detail || ''));
+        };
+        const getDayNum = function (it) {
+            if (it && it.dateParsed && it.dateParsed.day) return parseInt(it.dateParsed.day, 10) || 0;
+            const m = String(it && it.dateIso || '').match(/^\d{4}-\d{2}-(\d{2})$/);
+            if (m) return parseInt(m[1], 10) || 0;
+            const m2 = String(it && (it.dateDisplay || it.dateRaw) || '').match(/(\d{1,2})/);
+            return m2 ? (parseInt(m2[1], 10) || 0) : 0;
+        };
+        const applyResolved = function (it) {
+            const resolved = resolveTvLocationRaw(it.locationRaw || '');
+            it.isFieldTrip = resolved.isFieldTrip;
+            it.destOrder = resolved.destOrder;
+            it.destText = resolved.destText;
+            it.customStops = resolved.customStops;
+            it.stops = resolved.stops;
+            it.routeSummary = resolved.routeSummary;
+        };
+        const setPhPayload = function (it, locRaw) {
+            it.category = 'การเยี่ยมเยียน (VISITING)';
+            it.activity = 'โครงการส่งเสริมการจัดการสุขภาพพืชเพื่อเพิ่มประสิทธิภาพการผลิตสินค้าเกษตร';
+            it.detail = 'สำรวจติดตามสถานการณ์การระบาดของศัตรูพืชและสุขภาพพืชในพื้นที่';
+            it.locationRaw = locRaw;
+            it.targetCount = '1';
+            it.isFieldTrip = true;
+            applyResolved(it);
+        };
+
+        // หาวันออกพื้นที่ในช่วง 13-20 (สำรอง 10-20 หากเดือนนั้นมีวันหยุดยาว เช่น สงกรานต์)
+        const fieldIn13to20 = [];
+        const fieldIn10to20 = [];
+        items.forEach(function (it, idx) {
+            if (!it || !it.isFieldTrip) return;
+            const d = getDayNum(it);
+            if (d >= 13 && d <= 20) fieldIn13to20.push(idx);
+            if (d >= 10 && d <= 20) fieldIn10to20.push(idx);
+        });
+        const win = fieldIn13to20.length >= 2 ? fieldIn13to20 : fieldIn10to20;
+        if (win.length < 2) return items;
+
+        // นับความถี่แต่ละกิจกรรม เพื่อเลือกแถวที่ซ้ำมาแทนเมื่อต้องเพิ่มสุขภาพพืชวันที่ 2
+        const actFreq = {};
+        items.forEach(function (it) {
+            const k = String(it && it.activity || '').trim();
+            if (k) actFreq[k] = (actFreq[k] || 0) + 1;
+        });
+
+        const phOutside = [];
+        const phInside = [];
+        items.forEach(function (it, idx) {
+            if (!it || !it.isFieldTrip) return;
+            if (isPhItem(it)) {
+                if (win.indexOf(idx) !== -1) phInside.push(idx);
+                else phOutside.push(idx);
+            }
+        });
+
+        const nonPhInWin = win.filter(function (idx) { return !isPhItem(items[idx]); });
+        // เรียงให้กิจกรรมที่ซ้ำในเดือน (เช่น มิตรกับสิ่งแวดล้อม/ทะเบียนเกษตรกร) อยู่หน้าสุดเพื่อเสียสละแทนก่อน
+        nonPhInWin.sort(function (a, b) {
+            const fa = actFreq[String(items[a].activity || '').trim()] || 1;
+            const fb = actFreq[String(items[b].activity || '').trim()] || 1;
+            return fb - fa;
+        });
+
+        // 1) ถ้าย้ายสุขภาพพืชที่อยู่นอกช่วง 13-20 เข้ามาสลับกับแถวในช่วง 13-20
+        while (phInside.length < 2 && phOutside.length > 0 && nonPhInWin.length > 0) {
+            const outIdx = phOutside.shift();
+            const inIdx = nonPhInWin.shift();
+            const swapFields = ['category', 'activity', 'detail', 'locationRaw', 'targetCount', 'isFieldTrip', 'destOrder', 'destText', 'customStops', 'stops', 'routeSummary'];
+            swapFields.forEach(function (f) {
+                const tmp = items[outIdx][f];
+                items[outIdx][f] = items[inIdx][f];
+                items[inIdx][f] = tmp;
+            });
+            phInside.push(inIdx);
+        }
+
+        // 2) หากสุขภาพพืชที่อยู่นอกช่วง 13-20 ยังเหลือเกิน (เช่น มี 3 วัน) ให้เปลี่ยนแถวนอกช่วงเป็นกิจกรรมในตำบล
+        const primaryTam = (Array.isArray(targetTams) && targetTams[0]) ? targetTams[0] : { name: 'หนองตาดใหญ่', mooCount: 9 };
+        while (phOutside.length > 0) {
+            const extraIdx = phOutside.shift();
+            const maxMoo = Math.max(1, parseInt(primaryTam.mooCount, 10) || 10);
+            const pool = [];
+            for (let m = 1; m <= maxMoo; m++) pool.push(m);
+            const moos = pickFromPool(pool, Math.min(maxMoo, 2), extraIdx, true, visitCounts, primaryTam.name);
+            items[extraIdx].category = 'การเยี่ยมเยียน (VISITING)';
+            items[extraIdx].activity = 'โครงการส่งเสริมการเกษตรที่เป็นมิตรกับสิ่งแวดล้อม';
+            items[extraIdx].detail = 'ประชาสัมพันธ์สร้างการรับรู้หยุดเผาในพื้นที่การเกษตร';
+            items[extraIdx].locationRaw = 'หมู่ ' + moos.join(', ') + ' ตำบล' + primaryTam.name;
+            items[extraIdx].targetCount = String(moos.length * 30);
+            applyResolved(items[extraIdx]);
+        }
+
+        // 3) หากยังมีสุขภาพพืชในช่วง 13-20 ไม่ครบ 2 วัน ให้เพิ่มจุดที่ 2 ในช่วง 13-20 อัตโนมัติ
+        while (phInside.length < 2 && nonPhInWin.length > 0) {
+            const inIdx = nonPhInWin.shift();
+            phInside.push(inIdx);
+        }
+
+        // 4) ล็อก 2 วันในช่วง 13-20 เป็น หมู่ 7 ต.โพนทอง (1 คน) และ หมู่ 3 ต.สามเมือง (1 คน) ให้ครบทั้ง 2 จุด
+        phInside.sort(function (a, b) { return a - b; });
+        if (phInside.length >= 2) {
+            setPhPayload(items[phInside[0]], 'หมู่ 7 ตำบลโพนทอง');
+            setPhPayload(items[phInside[1]], 'หมู่ 3 ตำบลสามเมือง');
+        } else if (phInside.length === 1) {
+            setPhPayload(items[phInside[0]], 'หมู่ 7 ตำบลโพนทอง');
+        }
+        return items;
+    }
+
     function remapImportToMyTambon(silent) {
         if (!_pendingPlan || !Array.isArray(_pendingPlan.items)) return;
         const tamVal = (document.getElementById('tv-import-my-tambon')?.value || '').trim();
@@ -7155,6 +7276,9 @@ window.ORG = {
             }
             return copy;
         });
+
+        // บังคับตรวจแก้เงื่อนไข อ.สีดา ให้ครบถ้วน (เช่น สุขภาพพืช/แปลงพยากรณ์ 13-20 ครบทั้ง 2 จุด)
+        enforceSidaPlanCompliance(_pendingPlan.items, targetTams, visitCounts);
 
         const fc = _pendingPlan.items.filter(function (x) { return x.isFieldTrip; }).length;
         const oc = _pendingPlan.items.length - fc;
@@ -9479,6 +9603,10 @@ window.ORG = {
             copy.routeSummary = resolved.routeSummary;
             return copy;
         });
+
+        if (mode === 'random_tambon') {
+            enforceSidaPlanCompliance(newItems, activePool, visitCounts);
+        }
 
         const newPlan = {
             fileName: mode === 'random_tambon' ? 'linked_chief_random_tambon' : 'linked_chief_same_plan',
