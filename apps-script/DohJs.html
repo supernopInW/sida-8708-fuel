@@ -1861,9 +1861,24 @@
                 return '<option value="' + escHtml(t.name) + '"' + sel + '>ตำบล' + escHtml(t.name) + ' (' + (t.mooCount || 10) + ' หมู่)</option>';
             }).join('');
         }
+        _pendingPlan._origOfficerName = parsed.officerName || '';
         onImportOwnerChange(defaultOwner);
 
-        renderTvImportRows();
+        // หากเลือกเจ้าหน้าที่ที่มีตำบลรับผิดชอบ (เช่น นพฤทธิ์ → หนองตาดใหญ่, จักกฤษณ์ → โนนประดู่+โพนทอง)
+        // และไฟล์ที่แนบเป็นไฟล์หัวหน้า/ไฟล์ต้นแบบที่มีคำว่า "ประชาสัมพันธ์" หรือ "ตำบล …" หรือเป็นไฟล์ของคนอื่น
+        // → แปลงเป็นพื้นที่ตำบลรับผิดชอบของเจ้าหน้าที่คนนั้นให้อัตโนมัติทันที (ยกเว้นกิจกรรมที่ล็อกจุดข้ามตำบล เช่น แปลงพยากรณ์/ศดปช./ศจช.)
+        const defaultOwnerObj = orgPeople.find(function (x) { return x && x.name === defaultOwner; });
+        const hasSpecificTambons = !!(defaultOwnerObj && Array.isArray(defaultOwnerObj.tambons) && defaultOwnerObj.tambons.length && defaultOwnerObj.tambons.length < 5);
+        const hasPlaceholderLoc = parsed.items.some(function (it) {
+            const loc = String(it.locationRaw || '').trim();
+            return !loc || /ประชาสัมพันธ์|ตำบล\s*[\.…]+/.test(loc);
+        });
+        const isDifferentOwner = !!(parsed.officerName && defaultOwner && parsed.officerName.trim() !== defaultOwner.trim());
+        if (hasSpecificTambons && (hasPlaceholderLoc || isDifferentOwner)) {
+            remapImportToMyTambon(true);
+        } else {
+            renderTvImportRows();
+        }
         modal.hidden = false;
         modal.removeAttribute('hidden');
     }
@@ -1897,7 +1912,7 @@
         }
     }
 
-    function remapImportToMyTambon() {
+    function remapImportToMyTambon(silent) {
         if (!_pendingPlan || !Array.isArray(_pendingPlan.items)) return;
         const tamVal = (document.getElementById('tv-import-my-tambon')?.value || '').trim();
         if (!tamVal) return;
@@ -1935,12 +1950,14 @@
         let tamRR = 0;
         _pendingPlan.items = _pendingPlan.items.map(function (it, idx) {
             const copy = Object.assign({}, it);
-            if (copy.isFieldTrip) {
+            const rawAct = String(copy.activity || '') + ' ' + String(copy.detail || '');
+            const isMeeting = /ประชุม|\bDM\b|\bWM\b|ประจำสัปดาห์|ประจำเดือนเกษตรอำเภอ|สัมมนา|District Workshop/i.test(rawAct);
+            const shouldFieldRemap = copy.isFieldTrip || (!isMeeting && /โครงการ|เยี่ยมเยียน|ส่งเสริม|พัฒนา|ศูนย์|ทะเบียน|สุขภาพพืช|แปลงใหญ่|วิสาหกิจ|อินทรีย์|zoning/i.test(rawAct));
+            if (shouldFieldRemap) {
                 const tObj = targetTams[(tamRR++) % targetTams.length];
                 const tamName = tObj.name;
                 const maxMoo = Math.max(1, parseInt(tObj.mooCount, 10) || 10);
-                const rawAct = String(copy.activity || '') + ' ' + String(copy.detail || '');
-                const locked = resolveSidaLockedPlace(copy.activity, copy.detail, tamName, /สุขภาพพืช/i.test(rawAct) ? (plantHealthIdx++) : idx, true, visitCounts);
+                const locked = resolveSidaLockedPlace(copy.activity, copy.detail, tamName, /สุขภาพพืช|แปลงพยากรณ์/i.test(rawAct) ? (plantHealthIdx++) : idx, true, visitCounts);
                 if (locked) {
                     copy.locationRaw = locked.locationRaw;
                     if (locked.targetCount) copy.targetCount = locked.targetCount;
@@ -1964,8 +1981,13 @@
             return copy;
         });
 
+        const fc = _pendingPlan.items.filter(function (x) { return x.isFieldTrip; }).length;
+        const oc = _pendingPlan.items.length - fc;
+        const cntEl = document.getElementById('tv-meta-counts');
+        if (cntEl) cntEl.textContent = 'ออกพื้นที่ ' + fc + ' วัน · ประชุม ณ สนง. ' + oc + ' วัน (รวม ' + _pendingPlan.items.length + ' แถว)';
+
         renderTvImportRows();
-        if (typeof global.showToast === 'function') {
+        if (!silent && typeof global.showToast === 'function') {
             global.showToast('🎲 แปลงพื้นที่เป็น "ต.' + wantedNames.join(' + ต.') + '" ตามเงื่อนไขจริง (ครบทุกหมู่) เรียบร้อยแล้ว!');
         }
     }
@@ -4246,14 +4268,15 @@
             const copy = Object.assign({}, src, { seqNum: idx + 1 });
             if (mode === 'random_tambon') {
                 const rawLoc = String(copy.locationRaw || '');
-                const rawAct = String(copy.activity || '') + ' ' + String(copy.category || '');
-                const isOffice = /สำนักงาน|สนง\.|DM|WM|ประจำสัปดาห์|TRAINING|ถ่ายทอดความรู้/i.test(rawLoc + ' ' + rawAct) && !copy.isFieldTrip;
+                const rawAct = String(copy.activity || '') + ' ' + String(copy.detail || '') + ' ' + String(copy.category || '');
+                const isMeeting = /ประชุม|\bDM\b|\bWM\b|ประจำสัปดาห์|ประจำเดือนเกษตรอำเภอ|สัมมนา|District Workshop/i.test(rawAct);
+                const isOffice = isMeeting || (/สำนักงาน|สนง\./i.test(rawLoc) && !/โครงการ|เยี่ยมเยียน|ส่งเสริม|พัฒนา|ศูนย์|ทะเบียน|สุขภาพพืช|แปลงใหญ่|วิสาหกิจ|อินทรีย์|zoning/i.test(rawAct));
                 if (isOffice) {
                     copy.locationRaw = officeName;
                     copy.isFieldTrip = false;
                 } else {
                     const tam = activePool[(rr++) % activePool.length];
-                    const locked = resolveSidaLockedPlace(copy.activity, copy.detail, tam.name, /สุขภาพพืช/i.test(rawAct) ? (plantHealthIdx++) : rr, true, visitCounts);
+                    const locked = resolveSidaLockedPlace(copy.activity, copy.detail, tam.name, /สุขภาพพืช|แปลงพยากรณ์/i.test(rawAct) ? (plantHealthIdx++) : rr, true, visitCounts);
                     if (locked) {
                         copy.locationRaw = locked.locationRaw;
                         if (locked.targetCount) copy.targetCount = locked.targetCount;
@@ -4902,10 +4925,10 @@
         const txt = (String(actText || '') + ' ' + String(detText || '')).toLowerCase();
 
         // 1) เงื่อนไขระดับอำเภอสีดา (ข้ามตำบล — ล็อกจุดจริง)
-        if (/สุขภาพพืช/.test(txt)) {
+        if (/สุขภาพพืช|แปลงพยากรณ์/.test(txt)) {
             const sites = [
                 { locationRaw: 'หมู่ 7 ตำบลโพนทอง', targetCount: '1' },
-                { locationRaw: 'หมู่ 4 ตำบลสามเมือง', targetCount: '1' }
+                { locationRaw: 'หมู่ 3 ตำบลสามเมือง', targetCount: '1' }
             ];
             return sites[Math.abs(seed || 0) % sites.length];
         }
@@ -4932,11 +4955,17 @@
             };
         }
 
-        // 1.6) เกษตรที่เป็นมิตรกับสิ่งแวดล้อม: ทุกหมู่บ้านในอำเภอสีดา (สุ่ม 3-4 หมู่บ้านในตำบลที่สุ่มได้)
+        // 1.6) เกษตรที่เป็นมิตรกับสิ่งแวดล้อม: อยู่ในตำบลรับผิดชอบของเจ้าหน้าที่ (หรือสุ่มทุกตำบลหากไม่เจาะจงตำบล) สุ่ม 3-4 หมู่บ้าน บ้านละ 30 คน
         if (/มิตรกับสิ่งแวดล้อม|หยุดเผา/.test(txt)) {
             const allTams = (cfg.tambons && cfg.tambons.length) ? cfg.tambons : [{ name: tambonName || 'สีดา', mooCount: 10 }];
-            const tIdx = randomMode ? Math.floor(Math.random() * allTams.length) : (Math.abs(seed || 0) % allTams.length);
-            const tObj = allTams[tIdx];
+            let tObj = null;
+            if (tambonName) {
+                tObj = allTams.find(function (t) { return t && t.name === tambonName; }) || null;
+            }
+            if (!tObj) {
+                const tIdx = randomMode ? Math.floor(Math.random() * allTams.length) : (Math.abs(seed || 0) % allTams.length);
+                tObj = allTams[tIdx];
+            }
             const maxMoo = Math.max(1, parseInt(tObj.mooCount, 10) || 10);
             const pool = [];
             for (let m = 1; m <= maxMoo; m++) pool.push(m);
@@ -4949,7 +4978,7 @@
         }
 
         // 1.7) เกษตรอินทรีย์ & พัฒนาคุณภาพสินค้าเกษตร (GAP): ทุกหมู่บ้านในตำบลที่เลือก สุ่ม 3-4 บ้าน บ้านละ 5 คน (เน้นหมู่ที่ยังไม่เคยไป)
-        if (/เกษตรอินทรีย์|พัฒนาคุณภาพสินค้าเกษตร|\bgap\b/.test(txt) && tambonName) {
+        if (/เกษตรอินทรีย์|พัฒนาคุณภาพสินค้าเกษตร|ยกระดับคุณภาพมาตรฐานสินค้าเกษตร|\bgap\b/.test(txt) && tambonName) {
             const tamObj = (cfg.tambons || []).find(function (t) { return t && t.name === tambonName; });
             const maxMoo = Math.max(1, parseInt(tamObj && tamObj.mooCount, 10) || 10);
             const pool = [];
@@ -4962,8 +4991,8 @@
             };
         }
 
-        // 1.8) ศพก. (หลัก / เครือข่าย): หลักอยู่หมู่ 4 ต.สามเมือง, เครือข่ายอยู่หมู่ 4 ต.หนองตาดใหญ่
-        if (/ศพก/.test(txt)) {
+        // 1.8) ศพก. (หลัก / เครือข่าย): หลักอยู่หมู่ 4 ต.สามเมือง, เครือข่ายอยู่หมู่ 4, 5 ต.หนองตาดใหญ่
+        if (/ศพก|ศูนย์เรียนรู้การเพิ่มประสิทธิภาพ/.test(txt)) {
             if (String(tambonName || '').trim() === 'สามเมือง') {
                 return {
                     locationRaw: 'หมู่ 4 ตำบลสามเมือง',
@@ -5283,7 +5312,7 @@
                 const i1 = cand[0];
                 const i2 = cand[Math.min(Math.max(1, Math.floor(cand.length / 2)), cand.length - 1)];
                 plantHealthDayMap[i1] = { locationRaw: 'หมู่ 7 ตำบลโพนทอง', targetCount: '1' };
-                plantHealthDayMap[i2] = { locationRaw: 'หมู่ 4 ตำบลสามเมือง', targetCount: '1' };
+                plantHealthDayMap[i2] = { locationRaw: 'หมู่ 3 ตำบลสามเมือง', targetCount: '1' };
             } else if (cand.length === 1) {
                 plantHealthDayMap[cand[0]] = { locationRaw: 'หมู่ 7 ตำบลโพนทอง', targetCount: '1' };
             }
