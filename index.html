@@ -10473,16 +10473,21 @@ window.ORG = {
         const orderedFieldActs = visitingActs.length ? visitingActs : selActs;
         let mooCursor = 0;
 
-        // ล็อกวันลงพื้นที่ "สุขภาพพืช" (อ.สีดา): อยู่ระหว่างวันที่ 10-20 ของทุกเดือน แยก 2 วัน วันละหมู่ (ม.7 โพนทอง 1 คน, ม.4 สามเมือง 1 คน)
+        // ล็อกวันลงพื้นที่ "สุขภาพพืช / สำรวจติดตามสถานการณ์การระบาดของศัตรูพืชฯ" (อ.สีดา):
+        // ต้องออกพื้นที่ระหว่างวันที่ 13-20 ของทุกเดือน แยก 2 วัน วันละ 1 ที่ ไปให้ครบทั้ง 2 จุด (หมู่ 7 ต.โพนทอง 1 คน, หมู่ 3 ต.สามเมือง 1 คน)
         const plantHealthDayMap = {};
         if (cfg.isSida && plantHealthAct) {
+            const in13to20Idx = [];
             const in10to20Idx = [];
             const fallbackBefore20 = [];
             fieldDays.forEach(function (fd, idx) {
+                if (fd.day >= 13 && fd.day <= 20) in13to20Idx.push(idx);
                 if (fd.day >= 10 && fd.day <= 20) in10to20Idx.push(idx);
                 if (fd.day <= 20) fallbackBefore20.push(idx);
             });
-            const cand = in10to20Idx.length >= 2 ? in10to20Idx : fallbackBefore20;
+            const cand = in13to20Idx.length >= 2
+                ? in13to20Idx
+                : (in10to20Idx.length >= 2 ? in10to20Idx : (fallbackBefore20.length >= 2 ? fallbackBefore20 : fieldDays.map(function (_, i) { return i; })));
             if (cand.length >= 2) {
                 const i1 = cand[0];
                 const i2 = cand[Math.min(Math.max(1, Math.floor(cand.length / 2)), cand.length - 1)];
