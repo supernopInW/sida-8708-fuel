@@ -1883,29 +1883,40 @@
         const optOfficer = document.getElementById('tv-opt-officer');
         if (optOfficer) optOfficer.checked = true;
 
-        // ถ้านายนพฤทธิ์ น้อยเล็น → เลือกตำบลหนองตาดใหญ่ให้อัตโนมัติ
+        // ผูกตำบลรับผิดชอบอัตโนมัติตามเจ้าของแผน (เช่น นพฤทธิ์ → หนองตาดใหญ่, จักกฤษณ์ → โนนประดู่+โพนทอง)
         const tamSel = document.getElementById('tv-import-my-tambon');
-        if (tamSel && /นพฤทธิ์/.test(cleanName)) {
-            if (Array.from(tamSel.options).some(function (o) { return o.value === 'หนองตาดใหญ่'; })) {
-                tamSel.value = 'หนองตาดใหญ่';
+        if (tamSel && pObj && Array.isArray(pObj.tambons) && pObj.tambons.length && pObj.tambons.length < 5) {
+            const targetVal = pObj.tambons.join(',');
+            if (!Array.from(tamSel.options).some(function (o) { return o.value === targetVal; })) {
+                const o = document.createElement('option');
+                o.value = targetVal;
+                o.textContent = 'ต.' + pObj.tambons.join(' + ต.');
+                tamSel.insertBefore(o, tamSel.firstChild);
             }
+            tamSel.value = targetVal;
         }
     }
 
     function remapImportToMyTambon() {
         if (!_pendingPlan || !Array.isArray(_pendingPlan.items)) return;
-        const tamName = (document.getElementById('tv-import-my-tambon')?.value || '').trim();
-        if (!tamName) return;
+        const tamVal = (document.getElementById('tv-import-my-tambon')?.value || '').trim();
+        if (!tamVal) return;
         const cfg = getActiveOrgConfig();
-        const tamObj = (cfg.tambons || []).find(function (t) { return t && t.name === tamName; }) || { name: tamName, mooCount: 10 };
-        const maxMoo = Math.max(1, parseInt(tamObj.mooCount, 10) || 10);
+        const wantedNames = tamVal.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+        const targetTams = wantedNames.map(function (n) {
+            return (cfg.tambons || []).find(function (t) { return t && t.name === n; }) || { name: n, mooCount: 10 };
+        });
+        if (!targetTams.length) return;
 
         const ownerVal = (document.getElementById('tv-import-owner')?.value || '').trim();
         if (ownerVal) onImportOwnerChange(ownerVal);
 
         const visitCounts = {};
-        visitCounts[tamName] = {};
-        for (let m = 1; m <= maxMoo; m++) visitCounts[tamName][m] = 0;
+        targetTams.forEach(function (t) {
+            visitCounts[t.name] = {};
+            const mm = Math.max(1, parseInt(t.mooCount, 10) || 10);
+            for (let m = 1; m <= mm; m++) visitCounts[t.name][m] = 0;
+        });
         const recordLoc = function (locStr) {
             const mTam = String(locStr || '').match(/ตำบล([ก-ฮะ-์]+)/);
             if (!mTam) return;
@@ -1921,9 +1932,13 @@
         };
 
         let plantHealthIdx = 0;
+        let tamRR = 0;
         _pendingPlan.items = _pendingPlan.items.map(function (it, idx) {
             const copy = Object.assign({}, it);
             if (copy.isFieldTrip) {
+                const tObj = targetTams[(tamRR++) % targetTams.length];
+                const tamName = tObj.name;
+                const maxMoo = Math.max(1, parseInt(tObj.mooCount, 10) || 10);
                 const rawAct = String(copy.activity || '') + ' ' + String(copy.detail || '');
                 const locked = resolveSidaLockedPlace(copy.activity, copy.detail, tamName, /สุขภาพพืช/i.test(rawAct) ? (plantHealthIdx++) : idx, true, visitCounts);
                 if (locked) {
@@ -1951,7 +1966,7 @@
 
         renderTvImportRows();
         if (typeof global.showToast === 'function') {
-            global.showToast('🎲 แปลงพื้นที่เป็น "ตำบล' + tamName + '" ตามเงื่อนไขจริง (ครบทุกหมู่ + ไม่ทับชื่อผู้เบิก) เรียบร้อยแล้ว!');
+            global.showToast('🎲 แปลงพื้นที่เป็น "ต.' + wantedNames.join(' + ต.') + '" ตามเงื่อนไขจริง (ครบทุกหมู่) เรียบร้อยแล้ว!');
         }
     }
 
@@ -4202,8 +4217,11 @@
         const officeName = cfg.officeName || ('สำนักงานเกษตรอำเภอ' + (cfg.amphoe || 'สีดา'));
         const allTambons = Array.isArray(cfg.tambons) && cfg.tambons.length ? cfg.tambons : [{ name: cfg.amphoe || 'สีดา', mooCount: 10 }];
         const selTambonVal = document.getElementById('tv-chief-random-tambon')?.value || '__ALL__';
-        const poolTambons = (selTambonVal && selTambonVal !== '__ALL__')
-            ? allTambons.filter(function (t) { return t.name === selTambonVal; })
+        const wantedTams = (selTambonVal && selTambonVal !== '__ALL__')
+            ? selTambonVal.split(',').map(function (s) { return s.trim(); }).filter(Boolean)
+            : [];
+        const poolTambons = wantedTams.length
+            ? allTambons.filter(function (t) { return wantedTams.indexOf(t.name) !== -1; })
             : allTambons;
         const activePool = poolTambons.length ? poolTambons : allTambons;
 
@@ -5140,9 +5158,14 @@
                 return { name: t.name, mooCount: t.mooCount || 10 };
             }).filter(function (t) { return !!t.name; });
             if (!tambons.length) tambons = [{ name: cfg.officeTambon || cfg.amphoe, mooCount: 10 }];
+            const curOff = (document.getElementById('in-name-custom')?.value || document.getElementById('in-name')?.value || '').trim();
+            const curPeople = Array.isArray(org.people) ? org.people : [];
+            const curPersonObj = curPeople.find(function (p) { return p && p.name === curOff; });
+            const defaultTams = (curPersonObj && Array.isArray(curPersonObj.tambons) && curPersonObj.tambons.length) ? curPersonObj.tambons : null;
             tamHost.innerHTML = tambons.map(function (t, i) {
+                const isChk = defaultTams ? (defaultTams.indexOf(t.name) !== -1) : (i === 0);
                 return `<label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-emerald-300 cursor-pointer hover:bg-emerald-50">
-                    <input type="checkbox" class="tvb-tambon-chk rounded border-emerald-500" data-name="${escAttrSafe(t.name)}" data-moos="${t.mooCount}" ${i === 0 ? 'checked' : ''}>
+                    <input type="checkbox" class="tvb-tambon-chk rounded border-emerald-500" data-name="${escAttrSafe(t.name)}" data-moos="${t.mooCount}" ${isChk ? 'checked' : ''}>
                     <span class="font-medium text-emerald-950">ต.${escH(t.name)} <span class="text-[10px] text-slate-500">(${t.mooCount} หมู่)</span></span>
                 </label>`;
             }).join('');

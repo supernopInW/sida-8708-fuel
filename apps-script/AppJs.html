@@ -2085,14 +2085,15 @@ const ORG = window.ORG || {};
         if (curName) topSel.value = curName;
 
         if (badge) {
+            const pObj = people.find(function (x) { return x && x.name === curName; });
             if (!curName) {
                 badge.textContent = 'ยังไม่ได้เลือกชื่อ — กรุณาเลือกชื่อก่อนเริ่มทำแผน';
             } else if (personTvOnly[curName]) {
                 badge.textContent = '📋 ' + (curPos || 'เจ้าพนักงานธุรการ') + ' · โหมดลง T&V อย่างเดียว (ไม่มีเบี้ยเลี้ยง)';
             } else if (curPos.indexOf('เกษตรอำเภอ') !== -1) {
                 badge.textContent = '👔 เกษตรอำเภอ · ทุกตำบล (อนุมัติแผน T&V เอง · ขวา = นายอำเภอ)';
-            } else if (/นพฤทธิ์/.test(curName)) {
-                badge.textContent = '🌾 ' + (curPos || 'นักวิชาการฯ') + ' · พื้นที่ ต.หนองตาดใหญ่ (9 หมู่)';
+            } else if (pObj && Array.isArray(pObj.tambons) && pObj.tambons.length) {
+                badge.textContent = '🌾 ' + (curPos || 'นักวิชาการฯ') + ' · พื้นที่ ต.' + pObj.tambons.join(', ต.');
             } else {
                 badge.textContent = '✅ ' + (curPos || 'ผู้ขอเบิก / ผู้จัดทำแผน');
             }
@@ -2113,12 +2114,19 @@ const ORG = window.ORG || {};
             nameSel.value = name;
         }
         if (customEl) customEl.value = '';
-        // ถ้านายนพฤทธิ์ น้อยเล็น → ตั้งตำบลสุ่มในกล่องแผนหัวหน้าเป็น ต.หนองตาดใหญ่ ให้อัตโนมัติ
+        // ตั้งตำบลรับผิดชอบในกล่องแผนหัวหน้าตามรายชื่อที่ผูกไว้ (เช่น นพฤทธิ์→หนองตาดใหญ่, จักกฤษณ์→โนนประดู่+โพนทอง)
+        const people = (typeof ORG !== 'undefined' && Array.isArray(ORG.people)) ? ORG.people : [];
+        const pObj = people.find(function (x) { return x && x.name === name; });
         const chiefTamSel = document.getElementById('tv-chief-random-tambon');
-        if (chiefTamSel && /นพฤทธิ์/.test(name)) {
-            if (Array.from(chiefTamSel.options).some(function (o) { return o.value === 'หนองตาดใหญ่'; })) {
-                chiefTamSel.value = 'หนองตาดใหญ่';
+        if (chiefTamSel && pObj && Array.isArray(pObj.tambons) && pObj.tambons.length) {
+            const targetVal = pObj.tambons.length >= 5 ? '__ALL__' : pObj.tambons.join(',');
+            if (targetVal !== '__ALL__' && !Array.from(chiefTamSel.options).some(function (o) { return o.value === targetVal; })) {
+                const o = document.createElement('option');
+                o.value = targetVal;
+                o.textContent = 'ต.' + pObj.tambons.join(' + ต.');
+                chiefTamSel.insertBefore(o, chiefTamSel.firstChild);
             }
+            chiefTamSel.value = targetVal;
         }
         onPersonChange();
         syncTopOfficerSwitcherUI();
