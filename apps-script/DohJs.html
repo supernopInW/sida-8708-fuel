@@ -5430,11 +5430,99 @@
             });
         });
 
-        // 2. แยกกิจกรรม VISITING กับ DATA MANAGEMENT แล้วกระจายตามวันออกพื้นที่และหมู่บ้าน
+        // 2. แยกกิจกรรม VISITING กับ DATA MANAGEMENT แล้วจัดเรียงให้ใกล้เคียงแผนเดือนก่อนๆ
         const plantHealthAct = selActs.find(function (a) { return /สุขภาพพืช/.test(a.activity); }) || null;
         const visitingActs = selActs.filter(function (a) { return a.category.indexOf('DATA') === -1 && a !== plantHealthAct; });
         const dataActs = selActs.filter(function (a) { return a.category.indexOf('DATA') !== -1; });
-        const orderedFieldActs = visitingActs.length ? visitingActs : selActs;
+        const nonPhActs = selActs.filter(function (a) { return a !== plantHealthAct; });
+
+        // ค้นหาแผนเดือนก่อนหน้า (จากประวัติของเจ้าหน้าที่คนนี้ หรือจากแผนเกษตรอำเภอเดือนก่อนๆ ที่อัปโหลด/ฝังไว้)
+        const TVR_HISTORY_KEY = 'sida_tv_plan_history_v1';
+        const curOffName = (document.getElementById('in-name-custom')?.value || document.getElementById('in-name')?.value || '').trim();
+        const targetYmKey = String(yearBE) + '-' + String(month).padStart(2, '0');
+        let refPlanLabel = '';
+        let refRawItems = [];
+        try {
+            const histObj = JSON.parse(localStorage.getItem(TVR_HISTORY_KEY) || '{}') || {};
+            const myKeys = Object.keys(histObj)
+                .filter(function (k) { return k.indexOf(curOffName + '::') === 0; })
+                .map(function (k) { return { full: k, ym: k.split('::')[1] || '' }; })
+                .filter(function (x) { return x.ym && x.ym !== targetYmKey; })
+                .sort(function (a, b) { return b.ym.localeCompare(a.ym); });
+            const prevMy = myKeys.find(function (x) { return x.ym < targetYmKey; }) || myKeys[0];
+            if (prevMy && Array.isArray(histObj[prevMy.full]) && histObj[prevMy.full].length) {
+                refRawItems = histObj[prevMy.full];
+                refPlanLabel = prevMy.ym;
+            }
+        } catch (e) { /* ignore */ }
+        if (!refRawItems.length) {
+            const allPresets = getAllChiefPresets();
+            const pKeys = Object.keys(allPresets).sort().reverse();
+            const prevP = pKeys.find(function (k) { return k < targetYmKey; }) || pKeys[0];
+            if (prevP && allPresets[prevP] && Array.isArray(allPresets[prevP].items)) {
+                refRawItems = allPresets[prevP].items;
+                refPlanLabel = prevP;
+            }
+        }
+
+        // จับคู่ชื่อกิจกรรมจากเดือนก่อนหน้าให้ตรงกับคลังกิจกรรมที่ติ๊กไว้
+        const matchSelAct = function (txt) {
+            const s = String(txt || '').toLowerCase();
+            if (!s || /ประชุม|\bdm\b|\bwm\b|สุขภาพพืช|แปลงพยากรณ์/.test(s)) return null;
+            const rules = [
+                [/มิตรกับสิ่งแวดล้อม|หยุดเผา/, /มิตรกับสิ่งแวดล้อม|หยุดเผา/],
+                [/ทะเบียนเกษตรกร|ข้อมูลสารสนเทศ|data management/, /ทะเบียนเกษตรกร|ข้อมูลสารสนเทศ|data/],
+                [/แปลงใหญ่|เมล็ดพันธุ์/, /แปลงใหญ่/],
+                [/วิสาหกิจ/, /วิสาหกิจ/],
+                [/ศพก|ศูนย์เรียนรู้การเพิ่มประสิทธิภาพ/, /ศพก|ศูนย์เรียนรู้/],
+                [/smart farmer|ysf/, /smart farmer|ysf/],
+                [/ศจช|ศูนย์จัดการศัตรูพืช/, /ศจช|ศัตรูพืช/],
+                [/ศดปช|ดินปุ๋ย/, /ศดปช|ดินปุ๋ย/],
+                [/ยกระดับคุณภาพ|พัฒนาคุณภาพสินค้าเกษตร|\bgap\b/, /คุณภาพสินค้าเกษตร|ยกระดับคุณภาพ|gap/],
+                [/เกษตรอินทรีย์/, /เกษตรอินทรีย์/],
+                [/zoning|agri-map/, /zoning|agri-map/],
+                [/3ก|แม่บ้าน|องค์กรเกษตรกร/, /แม่บ้าน|3ก|องค์กรเกษตรกร/],
+                [/มูลค่าสูง/, /มูลค่าสูง/]
+            ];
+            for (let r = 0; r < rules.length; r++) {
+                if (rules[r][0].test(s)) {
+                    const hit = nonPhActs.find(function (a) {
+                        return rules[r][1].test((a.activity + ' ' + a.detail + ' ' + a.category).toLowerCase());
+                    });
+                    if (hit) return hit;
+                }
+            }
+            return null;
+        };
+
+        // สร้างลำดับกิจกรรมอ้างอิงจากเดือนก่อนหน้า (คงสัดส่วนและลำดับที่ใกล้เคียงเดิม พร้อมขยับเล็กน้อยให้เป็นธรรมชาติ)
+        let orderedFieldActs = [];
+        if (refRawItems.length && nonPhActs.length) {
+            const matchedSeq = [];
+            refRawItems.forEach(function (it) {
+                const m = matchSelAct((it.activity || '') + ' ' + (it.detail || ''));
+                if (m) matchedSeq.push(m);
+            });
+            // เติมกิจกรรมที่ผู้ใช้ติ๊กไว้แต่ยังไม่มีในเดือนก่อนหน้า
+            nonPhActs.forEach(function (a) {
+                if (matchedSeq.indexOf(a) === -1) matchedSeq.push(a);
+            });
+            if (matchedSeq.length >= 2) {
+                // ขยับลำดับเบาๆ 1-2 ตำแหน่งเพื่อให้ใกล้เคียงเดือนก่อนแต่ไม่ซ้ำวันเป๊ะ 100%
+                const shift = (month + yearBE) % Math.min(3, matchedSeq.length);
+                orderedFieldActs = matchedSeq.slice(shift).concat(matchedSeq.slice(0, shift));
+                // สลับคู่ติดกันแบบสุ่มเล็กน้อย 1-2 คู่
+                if (orderedFieldActs.length >= 4) {
+                    const sIdx = Math.floor(Math.random() * (orderedFieldActs.length - 1));
+                    const tmp = orderedFieldActs[sIdx];
+                    orderedFieldActs[sIdx] = orderedFieldActs[sIdx + 1];
+                    orderedFieldActs[sIdx + 1] = tmp;
+                }
+            }
+        }
+        if (!orderedFieldActs.length) {
+            orderedFieldActs = visitingActs.length ? visitingActs : selActs;
+        }
         let mooCursor = 0;
 
         // ล็อกวันลงพื้นที่ "สุขภาพพืช / สำรวจติดตามสถานการณ์การระบาดของศัตรูพืชฯ" (อ.สีดา):
@@ -5499,7 +5587,8 @@
                     isFieldTrip: true
                 };
             }
-            const isLastAndHasData = (dataActs.length > 0 && idx === fieldDays.length - 1);
+            const hasDataInSeq = orderedFieldActs.some(function (a) { return a.category.indexOf('DATA') !== -1; });
+            const isLastAndHasData = (!hasDataInSeq && dataActs.length > 0 && idx === fieldDays.length - 1);
             const actObj = isLastAndHasData ? dataActs[0] : orderedFieldActs[(normalActIdx++) % orderedFieldActs.length];
             const tam = selTambons[idx % selTambons.length];
             const locked = resolveSidaLockedPlace(actObj.activity, actObj.detail, tam.name, idx, false, visitCounts);
@@ -5553,6 +5642,20 @@
             monthHeader: 'ประจำเดือน ' + mFull[month] + ' พ.ศ. ' + yearBE,
             items: builtItems
         });
+        // บันทึกประวัติเดือนนี้ไว้ใช้อ้างอิงความต่อเนื่องในเดือนถัดไป
+        try {
+            const histObj = JSON.parse(localStorage.getItem('sida_tv_plan_history_v1') || '{}') || {};
+            const hKey = (curOffName || 'default') + '::' + targetYmKey;
+            histObj[hKey] = builtItems.map(function (it) {
+                return { activity: it.activity || '', detail: it.detail || '', locationRaw: it.locationRaw || '' };
+            });
+            // เก็บสูงสุด 24 เดือนล่าสุดเพื่อไม่ให้ localStorage เต็ม
+            const allHKeys = Object.keys(histObj);
+            if (allHKeys.length > 24) {
+                allHKeys.sort().slice(0, allHKeys.length - 24).forEach(function (dk) { delete histObj[dk]; });
+            }
+            localStorage.setItem('sida_tv_plan_history_v1', JSON.stringify(histObj));
+        } catch (e) { /* ignore */ }
 
         // อัปเดตเดือน/ปีเอกสาร + วันออก-วันกลับในแบบ 8708 ให้ตรงกับเดือนที่สร้างแผนด้วย
         const docMonthEl = document.getElementById('in-doc-month');
