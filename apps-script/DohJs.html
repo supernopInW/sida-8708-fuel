@@ -4117,13 +4117,13 @@
         } catch (e) { /* ignore */ }
     }
 
-    let _chiefListCollapsed = false;
+    let _chiefListCollapsed = true;
     function toggleChiefList() {
         _chiefListCollapsed = !_chiefListCollapsed;
         const listEl = document.getElementById('tv-chief-plan-list');
         const btn = document.getElementById('btn-toggle-chief-list');
         if (listEl) listEl.classList.toggle('hidden', _chiefListCollapsed);
-        if (btn) btn.textContent = _chiefListCollapsed ? 'แสดงรายการ' : 'ซ่อนรายการ';
+        if (btn) btn.textContent = _chiefListCollapsed ? 'ดูรายการ' : 'ซ่อนรายการ';
     }
 
     function populateChiefRandomTambonSelect() {
@@ -4174,7 +4174,7 @@
         body.classList.remove('hidden');
         if (toggleBtn) {
             toggleBtn.classList.remove('hidden');
-            toggleBtn.textContent = _chiefListCollapsed ? 'แสดงรายการ' : 'ซ่อนรายการ';
+            toggleBtn.textContent = _chiefListCollapsed ? 'ดูรายการ' : 'ซ่อนรายการ';
         }
         listEl.classList.toggle('hidden', _chiefListCollapsed);
 

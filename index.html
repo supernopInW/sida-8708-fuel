@@ -3914,7 +3914,6 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
                     <button type="button" onclick="window.__jobMgr?.openSaveAsModal()" class="text-xs font-medium px-2.5 py-1.5 rounded-md border border-sky-300 bg-sky-50 hover:bg-sky-100 text-sky-900">📑 บันทึกเป็นงานใหม่</button>
                     <button type="button" onclick="window.__jobMgr?.openNewJobModal()" class="text-xs font-semibold px-2.5 py-1.5 rounded-md border border-emerald-400 bg-emerald-50 hover:bg-emerald-100 text-emerald-900">➕ งานเบิกใหม่</button>
                     <button type="button" onclick="window.__jobMgr?.openJobsModal()" class="text-xs font-semibold px-2.5 py-1.5 rounded-md border border-indigo-300 bg-indigo-50 hover:bg-indigo-100 text-indigo-900">📂 งานที่บันทึกไว้ (<span class="js-saved-jobs-count">0</span>)</button>
-                    <button type="button" onclick="window.__tvDoh?.triggerTvDocxPicker()" class="text-xs font-semibold px-2.5 py-1.5 rounded-md border border-teal-600 bg-teal-700 text-white hover:bg-teal-800 shadow-sm">📥 นำเข้าแผน T&amp;V (Word/Excel)</button>
                     <button type="button" onclick="recalculateAllFromToolbar()" class="text-xs font-medium px-2.5 py-1.5 rounded-md border border-slate-300 bg-white text-slate-700 hover:bg-slate-50">🔄 คำนวณยอดใหม่</button>
                     <span id="gas-cloud-bar" class="hidden inline-flex flex-wrap items-center gap-1.5 ml-auto">
                         <button type="button" onclick="window.__tvDohCloud?.saveForm8708DraftToCloud()" class="text-xs font-medium px-2.5 py-1.5 rounded-md border border-sky-400 bg-sky-50 text-sky-900 hover:bg-sky-100">☁️ บันทึกลง Drive/Sheets</button>
@@ -3922,40 +3921,53 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
                     </span>
                 </div>
             </div>
-            <div id="top-officer-switcher" class="mb-3 p-2.5 rounded-lg border-2 border-teal-400 bg-teal-50/95 shadow-sm flex flex-wrap items-center justify-between gap-2 no-print">
-                <div class="flex flex-wrap items-center gap-2">
-                    <span class="text-xs font-bold text-teal-950">👤 กำลังทำแผน / เบิกของใคร:</span>
-                    <select id="in-top-officer" onchange="window.onTopOfficerQuickChange?.(this.value)" class="border border-teal-500 bg-white rounded-md px-2.5 py-1 text-xs font-bold text-teal-950 outline-none focus:ring-2 focus:ring-teal-500 min-w-[230px]">
-                        <option value="">— เลือกชื่อเจ้าหน้าที่ตั้งแต่แรก —</option>
-                    </select>
-                </div>
-                <span id="top-officer-role-badge" class="text-[11px] font-semibold text-teal-800 bg-white/90 border border-teal-200 rounded-full px-2.5 py-0.5">เลือกชื่อผู้จัดทำแผน / ผู้ขอเบิก</span>
-            </div>
-            <div id="tv-chief-plan-panel" class="mb-3 p-2.5 rounded-lg border border-violet-300 bg-violet-50/95 shadow-sm text-[11px] text-violet-950 no-print">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div id="tv-chief-plan-header" class="font-bold text-violet-950">📌 แผนการลงพื้นที่ของเกษตรอำเภอ: <span class="font-normal text-violet-800">ยังไม่มีแผนที่บันทึกไว้ (เลือกตำแหน่ง "เกษตรอำเภอ" แล้วสร้าง/แนบแผน หรือกด "💾 บันทึกเป็นแผนเกษตรอำเภอ")</span></div>
-                    <div class="flex flex-wrap items-center gap-1.5 shrink-0">
-                        <input type="file" id="in-chief-excel-file" accept=".xlsx,.xls,.csv" class="hidden" onchange="window.__tvReport?.handleChiefExcelUpload?.(this)">
-                        <select id="tv-chief-preset-month" onchange="window.__tvReport?.loadChiefPresetMonth?.(this.value)" class="px-2 py-0.5 rounded border border-violet-400 bg-white text-violet-950 font-semibold text-[10px] outline-none" title="เลือกเดือนแผนเกษตรอำเภอ (นางอรอนงค์ สูญกลาง)">
-                            <option value="2569-12">📅 ธ.ค. 69 (20 วัน)</option>
-                            <option value="2569-11">📅 พ.ย. 69 (21 วัน)</option>
-                            <option value="2569-10">📅 ต.ค. 69 (20 วัน)</option>
-                            <option value="__CUSTOM__">📌 แผนที่บันทึกเอง</option>
+            <!-- 🎯 ศูนย์กลางควบคุมแผน T&V และรายงานผล (จุดเดียว) -->
+            <div id="tv-command-hub" class="mb-3 rounded-xl border-2 border-teal-500 bg-white shadow-sm overflow-hidden no-print">
+                <!-- แถว 1: เลือกเจ้าของแผน / ผู้ขอเบิก -->
+                <div id="top-officer-switcher" class="px-3 py-2.5 bg-gradient-to-r from-teal-50 to-emerald-50 border-b border-teal-200 flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="text-xs font-bold text-teal-950">🎯 ศูนย์กลาง T&amp;V · 👤 ทำให้ใคร:</span>
+                        <select id="in-top-officer" onchange="window.onTopOfficerQuickChange?.(this.value)" class="border border-teal-500 bg-white rounded-md px-2.5 py-1 text-xs font-bold text-teal-950 outline-none focus:ring-2 focus:ring-teal-500 min-w-[220px]">
+                            <option value="">— เลือกชื่อเจ้าหน้าที่ตั้งแต่แรก —</option>
                         </select>
-                        <button type="button" onclick="document.getElementById('in-chief-excel-file')?.click()" class="px-2 py-0.5 rounded bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-[10px] shadow-sm" title="อัปโหลดไฟล์ Excel/CSV แผน Visit.1 ที่หัวหน้าส่งมาแต่ละเดือน — ระบบแปลงเป็นแผนเกษตรอำเภอทุกตำบลให้อัตโนมัติ">📥 อัปโหลดไฟล์หัวหน้า (Excel)</button>
-                        <button type="button" onclick="window.__tvReport?.saveCurrentAsChiefPlan?.()" class="px-2 py-0.5 rounded border border-violet-400 bg-white hover:bg-violet-100 text-violet-900 font-semibold text-[10px]" title="บันทึกแผน T&amp;V ปัจจุบันเป็นแผนของเกษตรอำเภอ">💾 บันทึกเป็นแผนเกษตรอำเภอ</button>
-                        <button type="button" id="btn-toggle-chief-list" onclick="window.__tvReport?.toggleChiefList?.()" class="hidden px-2 py-0.5 rounded border border-violet-300 bg-white hover:bg-violet-100 text-violet-900 font-semibold text-[10px]">ซ่อน/แสดงรายการ</button>
                     </div>
+                    <span id="top-officer-role-badge" class="text-[11px] font-semibold text-teal-800 bg-white/95 border border-teal-200 rounded-full px-2.5 py-0.5">เลือกชื่อผู้จัดทำแผน / ผู้ขอเบิก</span>
                 </div>
-                <div id="tv-chief-plan-body" class="hidden mt-2 space-y-2">
-                    <div id="tv-chief-plan-list" class="max-h-36 overflow-y-auto rounded border border-violet-200 bg-white/95 divide-y divide-violet-100 text-[10.5px]"></div>
-                    <div class="flex flex-wrap items-center gap-1.5 pt-1 border-t border-violet-200/80">
-                        <button type="button" onclick="window.__tvReport?.applyChiefPlan?.('same')" class="px-2.5 py-1 rounded bg-violet-700 hover:bg-violet-800 text-white font-semibold text-[11px]" title="คัดลอกกิจกรรมและสถานที่เหมือนเกษตรอำเภอทุกประการ (สำหรับเจ้าพนักงานธุรการที่ไปด้วยกัน)">🤝 ไปด้วยกัน (ธุรการ: เหมือนเกษตรอำเภอ)</button>
-                        <div class="inline-flex flex-wrap items-center gap-1 bg-white border border-violet-300 rounded px-1.5 py-0.5">
-                            <span class="text-[10px] font-semibold text-violet-900">ตำบล:</span>
-                            <select id="tv-chief-random-tambon" class="text-[11px] bg-transparent outline-none text-violet-950 font-semibold"></select>
-                            <button type="button" onclick="window.__tvReport?.applyChiefPlan?.('random_tambon')" class="px-2 py-0.5 rounded bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-[10.5px]" title="ใช้กิจกรรมและวันเหมือนเกษตรอำเภอ แต่สุ่มหมู่บ้านตามตำบลที่เลือก">🎲 ลิงก์กิจกรรม + สุ่มสถานที่</button>
+                <!-- แถว 2: สร้างแผน / ดึงแผน / รายงานผล / ส่งเว็บ T&V -->
+                <div class="px-3 py-2 bg-slate-50/80 border-b border-slate-200 flex flex-wrap items-center gap-1.5">
+                    <button type="button" onclick="window.__tvReport?.openAutoGenModal?.()" class="px-2.5 py-1.5 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm">✨ สร้างแผน T&amp;V อัตโนมัติ</button>
+                    <button type="button" onclick="window.__tvDoh?.triggerTvDocxPicker?.()" class="px-2.5 py-1.5 rounded-md bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold shadow-sm">📥 ดึง / แนบไฟล์แผน (Word/Excel)</button>
+                    <button type="button" onclick="if(typeof switchDocFilter==='function') switchDocFilter('tvplan')" class="px-2.5 py-1.5 rounded-md border border-sky-400 bg-sky-50 hover:bg-sky-100 text-sky-900 text-xs font-semibold">📅 เปิดหน้าแผน T&amp;V</button>
+                    <button type="button" onclick="if(typeof switchDocFilter==='function') switchDocFilter('tvreport')" class="px-2.5 py-1.5 rounded-md border border-emerald-400 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 text-xs font-semibold">📋 เปิดหน้ารายงานผล T&amp;V</button>
+                    <button type="button" onclick="window.__tvReport?.sendPlanToTvWeb?.()" class="px-2.5 py-1.5 rounded-md bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-sm">🚀 ส่งแผนเข้าเว็บ T&amp;V</button>
+                </div>
+                <!-- แถว 3: อิงแผนเกษตรอำเภอ (ไปเหมือนเกษตรอำเภอ / สุ่มสถานที่ตามตำบล) -->
+                <div id="tv-chief-plan-panel" class="px-3 py-2 bg-violet-50/70 text-[11px] text-violet-950 space-y-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div id="tv-chief-plan-header" class="font-bold text-violet-950">📌 แผนเกษตรอำเภอ: <span class="font-normal text-violet-800">กำลังโหลด...</span></div>
+                        <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                            <input type="file" id="in-chief-excel-file" accept=".xlsx,.xls,.csv" class="hidden" onchange="window.__tvReport?.handleChiefExcelUpload?.(this)">
+                            <select id="tv-chief-preset-month" onchange="window.__tvReport?.loadChiefPresetMonth?.(this.value)" class="px-2 py-0.5 rounded border border-violet-400 bg-white text-violet-950 font-semibold text-[10.5px] outline-none" title="เลือกเดือนแผนเกษตรอำเภอ (นางอรอนงค์ สูญกลาง)">
+                                <option value="2569-12">📅 ธ.ค. 69 (20 วัน)</option>
+                                <option value="2569-11">📅 พ.ย. 69 (21 วัน)</option>
+                                <option value="2569-10">📅 ต.ค. 69 (20 วัน)</option>
+                                <option value="__CUSTOM__">📌 แผนที่บันทึกเอง</option>
+                            </select>
+                            <button type="button" onclick="document.getElementById('in-chief-excel-file')?.click()" class="px-2 py-0.5 rounded bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-[10.5px] shadow-sm" title="อัปโหลดไฟล์ Excel/CSV แผน Visit.1 ที่หัวหน้าส่งมาแต่ละเดือน">📥 อัปโหลดแผนหัวหน้า</button>
+                            <button type="button" onclick="window.__tvReport?.saveCurrentAsChiefPlan?.()" class="px-2 py-0.5 rounded border border-violet-400 bg-white hover:bg-violet-100 text-violet-900 font-semibold text-[10.5px]" title="บันทึกแผน T&amp;V ปัจจุบันเป็นแผนของเกษตรอำเภอ">💾 บันทึกเป็นแผนหัวหน้า</button>
+                            <button type="button" id="btn-toggle-chief-list" onclick="window.__tvReport?.toggleChiefList?.()" class="hidden px-2 py-0.5 rounded border border-violet-300 bg-white hover:bg-violet-100 text-violet-900 font-semibold text-[10.5px]">ดูรายการ</button>
                         </div>
+                    </div>
+                    <div id="tv-chief-plan-body" class="hidden space-y-2">
+                        <div class="flex flex-wrap items-center gap-1.5 pt-1 border-t border-violet-200/80">
+                            <button type="button" onclick="window.__tvReport?.applyChiefPlan?.('same')" class="px-2.5 py-1 rounded bg-violet-700 hover:bg-violet-800 text-white font-semibold text-[11px] shadow-sm" title="คัดลอกกิจกรรมและสถานที่เหมือนเกษตรอำเภอทุกประการ">🤝 ไปเหมือนเกษตรอำเภอ</button>
+                            <div class="inline-flex flex-wrap items-center gap-1 bg-white border border-violet-300 rounded px-1.5 py-0.5">
+                                <span class="text-[10.5px] font-semibold text-violet-900">ตำบล:</span>
+                                <select id="tv-chief-random-tambon" class="text-[11px] bg-transparent outline-none text-violet-950 font-semibold"></select>
+                                <button type="button" onclick="window.__tvReport?.applyChiefPlan?.('random_tambon')" class="px-2 py-0.5 rounded bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-[10.5px]" title="ใช้กิจกรรมและวันเหมือนเกษตรอำเภอ แต่สุ่มหมู่บ้านตามตำบลที่เลือก">🎲 ลิงก์กิจกรรม + สุ่มสถานที่</button>
+                            </div>
+                        </div>
+                        <div id="tv-chief-plan-list" class="hidden max-h-36 overflow-y-auto rounded border border-violet-200 bg-white/95 divide-y divide-violet-100 text-[10.5px]"></div>
                     </div>
                 </div>
             </div>
@@ -4045,10 +4057,6 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
                     </div>
 
                     
-                    <button type="button" onclick="window.__tvDoh?.triggerTvDocxPicker()" class="w-full mt-2 bg-teal-50 hover:bg-teal-100 text-teal-900 border border-teal-300 font-semibold py-2 px-3 rounded shadow-sm transition text-xs flex justify-center items-center gap-1.5">
-                        📥 นำเข้าแผนการเดินทาง T&amp;V จากไฟล์ Word (.docx) (เรียงวันอัตโนมัติ)
-                    </button>
-
                     <button type="button" onclick="autoGenerateTravelDays()" class="w-full mb-4 mt-2 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-semibold py-2 px-3 rounded shadow-sm transition text-xs flex justify-center items-center gap-1 text-left sm:text-center leading-snug whitespace-normal min-h-[44px]">
                         ⚡ สร้างวันเดินทางอัตโนมัติ (ไม่นับ จ./ส./อา. · วันกลางสุ่มเวลา ออก≤09.30 กลับ≥16.15 รวม 7.30–8.30 ชม.)
                     </button>
@@ -9273,13 +9281,13 @@ window.ORG = {
         } catch (e) { /* ignore */ }
     }
 
-    let _chiefListCollapsed = false;
+    let _chiefListCollapsed = true;
     function toggleChiefList() {
         _chiefListCollapsed = !_chiefListCollapsed;
         const listEl = document.getElementById('tv-chief-plan-list');
         const btn = document.getElementById('btn-toggle-chief-list');
         if (listEl) listEl.classList.toggle('hidden', _chiefListCollapsed);
-        if (btn) btn.textContent = _chiefListCollapsed ? 'แสดงรายการ' : 'ซ่อนรายการ';
+        if (btn) btn.textContent = _chiefListCollapsed ? 'ดูรายการ' : 'ซ่อนรายการ';
     }
 
     function populateChiefRandomTambonSelect() {
@@ -9330,7 +9338,7 @@ window.ORG = {
         body.classList.remove('hidden');
         if (toggleBtn) {
             toggleBtn.classList.remove('hidden');
-            toggleBtn.textContent = _chiefListCollapsed ? 'แสดงรายการ' : 'ซ่อนรายการ';
+            toggleBtn.textContent = _chiefListCollapsed ? 'ดูรายการ' : 'ซ่อนรายการ';
         }
         listEl.classList.toggle('hidden', _chiefListCollapsed);
 
