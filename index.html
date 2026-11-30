@@ -3922,6 +3922,15 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
                     </span>
                 </div>
             </div>
+            <div id="top-officer-switcher" class="mb-3 p-2.5 rounded-lg border-2 border-teal-400 bg-teal-50/95 shadow-sm flex flex-wrap items-center justify-between gap-2 no-print">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-bold text-teal-950">👤 กำลังทำแผน / เบิกของใคร:</span>
+                    <select id="in-top-officer" onchange="window.onTopOfficerQuickChange?.(this.value)" class="border border-teal-500 bg-white rounded-md px-2.5 py-1 text-xs font-bold text-teal-950 outline-none focus:ring-2 focus:ring-teal-500 min-w-[230px]">
+                        <option value="">— เลือกชื่อเจ้าหน้าที่ตั้งแต่แรก —</option>
+                    </select>
+                </div>
+                <span id="top-officer-role-badge" class="text-[11px] font-semibold text-teal-800 bg-white/90 border border-teal-200 rounded-full px-2.5 py-0.5">เลือกชื่อผู้จัดทำแผน / ผู้ขอเบิก</span>
+            </div>
             <div id="tv-chief-plan-panel" class="mb-3 p-2.5 rounded-lg border border-violet-300 bg-violet-50/95 shadow-sm text-[11px] text-violet-950 no-print">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div id="tv-chief-plan-header" class="font-bold text-violet-950">📌 แผนการลงพื้นที่ของเกษตรอำเภอ: <span class="font-normal text-violet-800">ยังไม่มีแผนที่บันทึกไว้ (เลือกตำแหน่ง "เกษตรอำเภอ" แล้วสร้าง/แนบแผน หรือกด "💾 บันทึกเป็นแผนเกษตรอำเภอ")</span></div>
@@ -12790,6 +12799,79 @@ const ORG = window.ORG || {};
         }
     }
 
+    function syncTopOfficerSwitcherUI() {
+        const topSel = document.getElementById('in-top-officer');
+        const badge = document.getElementById('top-officer-role-badge');
+        const nameSel = document.getElementById('in-name');
+        const customEl = document.getElementById('in-name-custom');
+        if (!topSel) return;
+        const people = (typeof ORG !== 'undefined' && Array.isArray(ORG.people)) ? ORG.people : [];
+        const curName = ((customEl && customEl.value.trim()) || (nameSel && nameSel.value.trim()) || '').trim();
+        const curPos = (document.getElementById('in-position')?.value || '').trim();
+
+        const names = people.map(function (p) { return p.name; });
+        if (curName && names.indexOf(curName) === -1) names.unshift(curName);
+        let html = '<option value="">— เลือกชื่อเจ้าหน้าที่ตั้งแต่แรก —</option>';
+        names.forEach(function (n) {
+            const pObj = people.find(function (x) { return x.name === n; });
+            const tag = pObj && pObj.tvOnly ? ' [ลง T&V อย่างเดียว]' : (pObj && pObj.position ? (' — ' + pObj.position) : '');
+            html += '<option value="' + escAttr(n) + '"' + (n === curName ? ' selected' : '') + '>' + escHtml(n + tag) + '</option>';
+        });
+        topSel.innerHTML = html;
+        if (curName) topSel.value = curName;
+
+        if (badge) {
+            if (!curName) {
+                badge.textContent = 'ยังไม่ได้เลือกชื่อ — กรุณาเลือกชื่อก่อนเริ่มทำแผน';
+            } else if (personTvOnly[curName]) {
+                badge.textContent = '📋 ' + (curPos || 'เจ้าพนักงานธุรการ') + ' · โหมดลง T&V อย่างเดียว (ไม่มีเบี้ยเลี้ยง)';
+            } else if (curPos.indexOf('เกษตรอำเภอ') !== -1) {
+                badge.textContent = '👔 เกษตรอำเภอ · ทุกตำบล (อนุมัติแผน T&V เอง · ขวา = นายอำเภอ)';
+            } else if (/นพฤทธิ์/.test(curName)) {
+                badge.textContent = '🌾 ' + (curPos || 'นักวิชาการฯ') + ' · พื้นที่ ต.หนองตาดใหญ่ (9 หมู่)';
+            } else {
+                badge.textContent = '✅ ' + (curPos || 'ผู้ขอเบิก / ผู้จัดทำแผน');
+            }
+        }
+    }
+
+    window.onTopOfficerQuickChange = function (val) {
+        const name = String(val || '').trim();
+        const nameSel = document.getElementById('in-name');
+        const customEl = document.getElementById('in-name-custom');
+        if (nameSel) {
+            if (name && !Array.from(nameSel.options).some(function (o) { return o.value === name; })) {
+                const opt = document.createElement('option');
+                opt.value = name;
+                opt.textContent = name;
+                nameSel.appendChild(opt);
+            }
+            nameSel.value = name;
+        }
+        if (customEl) customEl.value = '';
+        // ถ้านายนพฤทธิ์ น้อยเล็น → ตั้งตำบลสุ่มในกล่องแผนหัวหน้าเป็น ต.หนองตาดใหญ่ ให้อัตโนมัติ
+        const chiefTamSel = document.getElementById('tv-chief-random-tambon');
+        if (chiefTamSel && /นพฤทธิ์/.test(name)) {
+            if (Array.from(chiefTamSel.options).some(function (o) { return o.value === 'หนองตาดใหญ่'; })) {
+                chiefTamSel.value = 'หนองตาดใหญ่';
+            }
+        }
+        onPersonChange();
+        syncTopOfficerSwitcherUI();
+        if (window.__tvReport) {
+            if (typeof window.__tvReport.renderPlan === 'function') window.__tvReport.renderPlan();
+            if (typeof window.__tvReport.render === 'function') window.__tvReport.render(false);
+        }
+    };
+
+    if (typeof document !== 'undefined') {
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', function () { setTimeout(syncTopOfficerSwitcherUI, 120); });
+        } else {
+            setTimeout(syncTopOfficerSwitcherUI, 120);
+        }
+    }
+
     function onPersonChange() {
         const name = document.getElementById('in-name').value;
         const customEl = document.getElementById('in-name-custom');
@@ -12802,6 +12884,7 @@ const ORG = window.ORG || {};
             if (opt) pos.value = personPositions[name];
         }
         applyPersonTvOnlyMode(name);
+        syncTopOfficerSwitcherUI();
         if (typeof onBudgetProfileChange === 'function') onBudgetProfileChange('person');
         updatePreview();
         scheduleSave();
@@ -12822,6 +12905,8 @@ const ORG = window.ORG || {};
             sel.appendChild(opt);
         }
         sel.value = custom;
+        applyPersonTvOnlyMode(custom);
+        syncTopOfficerSwitcherUI();
         if (typeof onBudgetProfileChange === 'function') onBudgetProfileChange('person');
         updatePreview();
         scheduleSave();
