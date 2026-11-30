@@ -3327,17 +3327,17 @@
     </div>
 </div>
 
-<header class="bg-white border-b border-slate-200 z-10 px-3 py-2.5 shrink-0 no-print">
-    <div class="w-full flex flex-wrap justify-between items-center gap-2 px-1 sm:px-3">
-        <div class="min-w-0 flex-1">
-            <h1 class="text-lg sm:text-xl font-bold text-slate-800 truncate">แบบ 8708 — ใบเบิกค่าใช้จ่ายในการเดินทางไปราชการ + บก.111 <span id="org-amphoe-label" class="text-amber-800 font-semibold">(อำเภอสีดา)</span> <span id="site-visit-badge" class="no-print inline-flex items-center gap-1 align-middle ml-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200 cursor-pointer" title="สถิติการเข้าใช้งานระบบ" onclick="window.__showVisitStats?.()">👁️ <span id="site-visit-count">...</span> ครั้ง</span><span id="site-owner-badge" class="no-print items-center gap-1 align-middle ml-1.5 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-300 cursor-pointer" style="display:none;" title="เจ้าของเว็บ (คลิกเพื่อล็อกหน้าจอ/สลับรหัส)" onclick="window.__lockSiteGate?.()">👑 Admin · 🔒</span></h1>
-            <p id="org-subtitle" class="text-xs text-slate-500 hidden sm:block">โปรแกรมสร้างใบเบิกค่าเดินทาง 8708 ออนไลน์ สำนักงานเกษตรอำเภอสีดา จังหวัดนครราชสีมา คำนวณเบี้ยเลี้ยง ค่าพาหนะ ค่าน้ำมัน พิมพ์และส่งออก PDF / Word</p>
+<header id="app-top-header" class="bg-white border-b border-slate-200 z-10 px-3 py-2 shrink-0 no-print">
+    <div id="app-header-content" class="w-full flex flex-wrap justify-between items-center gap-2 px-1 sm:px-3">
+        <div class="min-w-[240px] flex-1">
+            <h1 class="text-base sm:text-lg font-bold text-slate-800 truncate">แบบ 8708 — ใบเบิกค่าใช้จ่ายในการเดินทางไปราชการ + บก.111 <span id="org-amphoe-label" class="text-amber-800 font-semibold">(อำเภอสีดา)</span> <span id="site-visit-badge" class="no-print inline-flex items-center gap-1 align-middle ml-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200 cursor-pointer" title="สถิติการเข้าใช้งานระบบ" onclick="window.__showVisitStats?.()">👁️ <span id="site-visit-count">...</span> ครั้ง</span><span id="site-owner-badge" class="no-print items-center gap-1 align-middle ml-1.5 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-300 cursor-pointer" style="display:none;" title="เจ้าของเว็บ (คลิกเพื่อล็อกหน้าจอ/สลับรหัส)" onclick="window.__lockSiteGate?.()">👑 Admin · 🔒</span></h1>
+            <p id="org-subtitle" class="text-xs text-slate-500 hidden sm:block truncate">โปรแกรมสร้างใบเบิกค่าเดินทาง 8708 ออนไลน์ สำนักงานเกษตรอำเภอสีดา จังหวัดนครราชสีมา คำนวณเบี้ยเลี้ยง ค่าพาหนะ ค่าน้ำมัน พิมพ์และส่งออก PDF / Word</p>
         </div>
-        <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-            <button type="button" onclick="openCustomAreaModal()" class="inline-flex items-center gap-1.5 bg-teal-50 hover:bg-teal-100 text-teal-900 border border-teal-300 font-semibold py-2 px-3 rounded-lg text-sm transition-colors" title="ตั้งค่าอำเภอ จังหวัด และชื่อสำนักงาน (ใช้ได้ทุกอำเภอทั่วประเทศ)">
+        <div class="flex flex-wrap items-center gap-1.5 w-full sm:w-auto">
+            <button type="button" onclick="openCustomAreaModal()" class="inline-flex items-center gap-1.5 bg-teal-50 hover:bg-teal-100 text-teal-900 border border-teal-300 font-semibold py-1.5 px-2.5 rounded-lg text-xs sm:text-sm transition-colors" title="ตั้งค่าอำเภอ จังหวัด และชื่อสำนักงาน (ใช้ได้ทุกอำเภอทั่วประเทศ)">
                 🌐 เปลี่ยนอำเภอ/จังหวัด
             </button>
-            <a href="https://dohgis.doh.go.th/dohtotravel/" target="_blank" rel="noopener" class="header-doh-link inline-flex items-center gap-1.5 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-medium py-2 px-3 rounded-lg text-sm transition-colors" title="เปิดเว็บแผนที่กรมทางหลวง">
+            <a href="https://dohgis.doh.go.th/dohtotravel/" target="_blank" rel="noopener" class="header-doh-link inline-flex items-center gap-1.5 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-medium py-1.5 px-2.5 rounded-lg text-xs sm:text-sm transition-colors" title="เปิดเว็บแผนที่กรมทางหลวง">
                 <span class="doh-full">เปิดแผนที่ DOH</span>
                 <span class="doh-short">แผนที่ DOH</span>
             </a>
@@ -3346,39 +3346,65 @@
                 <button type="button" id="tab-preview" onclick="switchMobileTab('preview')" class="mobile-tab-btn flex-1 px-3 py-1.5 bg-white text-slate-700 font-medium" role="tab" aria-selected="false">ตัวอย่าง</button>
             </div>
             <div class="header-desktop-actions flex flex-wrap items-center gap-1.5">
-                <button type="button" class="js-btn-undo inline-flex items-center gap-1 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-medium py-2 px-2.5 rounded-lg text-sm transition-colors disabled:opacity-40 disabled:cursor-not-allowed" onclick="window.__jobMgr?.undo()" disabled title="ย้อนกลับการแก้ไขล่าสุด (Ctrl+Z)">
+                <button type="button" class="js-btn-undo inline-flex items-center gap-1 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-medium py-1.5 px-2 rounded-lg text-xs sm:text-sm transition-colors disabled:opacity-40 disabled:cursor-not-allowed" onclick="window.__jobMgr?.undo()" disabled title="ย้อนกลับการแก้ไขล่าสุด (Ctrl+Z)">
                     ↩️ ย้อนกลับ
                 </button>
-                <button type="button" class="js-btn-redo inline-flex items-center gap-1 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-medium py-2 px-2.5 rounded-lg text-sm transition-colors disabled:opacity-40 disabled:cursor-not-allowed" onclick="window.__jobMgr?.redo()" disabled title="ทำซ้ำการแก้ไข (Ctrl+Y)">
+                <button type="button" class="js-btn-redo inline-flex items-center gap-1 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-medium py-1.5 px-2 rounded-lg text-xs sm:text-sm transition-colors disabled:opacity-40 disabled:cursor-not-allowed" onclick="window.__jobMgr?.redo()" disabled title="ทำซ้ำการแก้ไข (Ctrl+Y)">
                     ↪️
                 </button>
-                <button type="button" onclick="window.__jobMgr?.openNewJobModal()" class="inline-flex items-center gap-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 font-semibold py-2 px-2.5 rounded-lg text-sm transition-colors" title="เริ่มสร้างงานเบิกใหม่">
+                <button type="button" onclick="window.__jobMgr?.openNewJobModal()" class="inline-flex items-center gap-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 font-semibold py-1.5 px-2.5 rounded-lg text-xs sm:text-sm transition-colors" title="เริ่มสร้างงานเบิกใหม่">
                     ➕ งานเบิกใหม่
                 </button>
-                <button type="button" onclick="window.__jobMgr?.saveCurrentJob()" class="inline-flex items-center gap-1 bg-sky-700 hover:bg-sky-800 text-white font-semibold py-2 px-3 rounded-lg shadow-sm text-sm transition-colors" title="บันทึกงานเบิกนี้ไว้กลับมาแก้ไขได้ภายหลัง (Ctrl+S)">
+                <button type="button" onclick="window.__jobMgr?.saveCurrentJob()" class="inline-flex items-center gap-1 bg-sky-700 hover:bg-sky-800 text-white font-semibold py-1.5 px-2.5 rounded-lg shadow-sm text-xs sm:text-sm transition-colors" title="บันทึกงานเบิกนี้ไว้กลับมาแก้ไขได้ภายหลัง (Ctrl+S)">
                     💾 บันทึกงานเบิกนี้
                 </button>
-                <button type="button" onclick="window.__jobMgr?.openJobsModal()" class="inline-flex items-center gap-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-300 font-semibold py-2 px-3 rounded-lg text-sm transition-colors" title="เปิดดู/กลับมาแก้ไขงานเบิกที่เคยบันทึกไว้">
+                <button type="button" onclick="window.__jobMgr?.openJobsModal()" class="inline-flex items-center gap-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-300 font-semibold py-1.5 px-2.5 rounded-lg text-xs sm:text-sm transition-colors" title="เปิดดู/กลับมาแก้ไขงานเบิกที่เคยบันทึกไว้">
                     📂 งานที่บันทึก <span class="js-saved-jobs-count inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 rounded-full bg-indigo-700 text-white text-xs font-bold">0</span>
                 </button>
-                <button type="button" onclick="openAreaWizard({ step: 1 })" class="inline-flex items-center gap-1 bg-amber-50 hover:bg-amber-100 text-amber-950 border border-amber-300 font-medium py-2 px-2.5 rounded-lg text-sm transition-colors" title="กรอกทีละขั้นตอน (Wizard)">
+                <button type="button" onclick="openAreaWizard({ step: 1 })" class="inline-flex items-center gap-1 bg-amber-50 hover:bg-amber-100 text-amber-950 border border-amber-300 font-medium py-1.5 px-2.5 rounded-lg text-xs sm:text-sm transition-colors" title="กรอกทีละขั้นตอน (Wizard)">
                     🧭 Wizard
                 </button>
-                <button type="button" onclick="printDocument()" class="inline-flex items-center gap-1 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-medium py-2 px-2.5 rounded-lg text-sm transition-colors" title="พิมพ์เอกสารทั้งชุดในหน้าต่างแยก (Ctrl+P) — หรือบันทึกเป็น PDF จากกล่องพิมพ์">
+                <button type="button" onclick="printDocument()" class="inline-flex items-center gap-1 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-medium py-1.5 px-2.5 rounded-lg text-xs sm:text-sm transition-colors" title="พิมพ์เอกสารทั้งชุดในหน้าต่างแยก (Ctrl+P) — หรือบันทึกเป็น PDF จากกล่องพิมพ์">
                     🖨️ พิมพ์
                 </button>
-                <button type="button" onclick="downloadWord()" class="inline-flex items-center gap-1.5 bg-emerald-700 hover:bg-emerald-800 text-white font-semibold py-2 px-3 rounded-lg shadow-sm transition-colors text-sm">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22h14a2 2 0 0 0 2-2V7.5L14.5 2H6a2 2 0 0 0-2 2v4"/><path d="M14 2v6h6"/><path d="M2 15h10"/><path d="m9 18 3-3-3-3"/></svg>
+                <button type="button" onclick="downloadWord()" class="inline-flex items-center gap-1.5 bg-emerald-700 hover:bg-emerald-800 text-white font-semibold py-1.5 px-2.5 rounded-lg shadow-sm transition-colors text-xs sm:text-sm">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22h14a2 2 0 0 0 2-2V7.5L14.5 2H6a2 2 0 0 0 2 2v4"/><path d="M14 2v6h6"/><path d="M2 15h10"/><path d="m9 18 3-3-3-3"/></svg>
                     Word
                 </button>
-                <button type="button" id="btn-download-pdf" onclick="downloadPdf()" class="inline-flex items-center gap-1.5 bg-rose-700 hover:bg-rose-800 text-white font-semibold py-2 px-3 rounded-lg shadow-sm transition-colors text-sm disabled:opacity-60 disabled:cursor-wait">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22h14a2 2 0 0 0 2-2V7.5L14.5 2H6a2 2 0 0 0-2 2v4"/><path d="M14 2v6h6"/><path d="M9 15h1a1 1 0 0 0 0-2H9v4"/><path d="M13 13v4h1a1.5 1.5 0 0 0 0-3h-1"/></svg>
+                <button type="button" id="btn-download-pdf" onclick="downloadPdf()" class="inline-flex items-center gap-1.5 bg-rose-700 hover:bg-rose-800 text-white font-semibold py-1.5 px-2.5 rounded-lg shadow-sm transition-colors text-xs sm:text-sm disabled:opacity-60 disabled:cursor-wait">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22h14a2 2 0 0 0 2-2V7.5L14.5 2H6a2 2 0 0 0-2 2v4"/><path d="M14 2v6h6"/><path d="M9 15h1a1 1 0 0 0 0-2H9v4"/><path d="M13 13v4h1a1.5 1.5 0 0 0 0-3h-1"/></svg>
                     PDF
+                </button>
+                <button type="button" onclick="window.__toggleTopHeader?.()" class="inline-flex items-center gap-1 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 font-semibold py-1.5 px-2 rounded-lg text-xs transition-colors" title="ซ่อนแถบเมนูด้านบนเพื่อเพิ่มพื้นที่หน้าจอ">
+                    ▲ ซ่อน
                 </button>
             </div>
         </div>
     </div>
 </header>
+<div id="app-header-collapsed-bar" class="hidden no-print bg-slate-100 border-b border-slate-200 px-3 py-0.5 flex items-center justify-between text-[11px] text-slate-600 shrink-0">
+    <span class="font-semibold text-slate-700 truncate">แบบ 8708 + บก.111 + แผน T&amp;V (ซ่อนแถบเมนูด้านบนอยู่)</span>
+    <button type="button" onclick="window.__toggleTopHeader?.()" class="px-2.5 py-0.5 rounded bg-white hover:bg-slate-200 border border-slate-300 text-slate-800 font-bold text-[11px] shadow-sm">▼ แสดงแถบด้านบน</button>
+</div>
+<script>
+(function(){
+  function applyHeaderCollapse(collapsed){
+    var hdr = document.getElementById('app-top-header');
+    var bar = document.getElementById('app-header-collapsed-bar');
+    if (hdr) hdr.classList.toggle('hidden', !!collapsed);
+    if (bar) bar.classList.toggle('hidden', !collapsed);
+  }
+  window.__toggleTopHeader = function(){
+    var hdr = document.getElementById('app-top-header');
+    var next = !(hdr && hdr.classList.contains('hidden'));
+    applyHeaderCollapse(next);
+    try { localStorage.setItem('sida_header_collapsed_v1', next ? '1' : '0'); } catch(e){}
+  };
+  try {
+    if (localStorage.getItem('sida_header_collapsed_v1') === '1') applyHeaderCollapse(true);
+  } catch(e){}
+})();
+</script>
 <div id="toast" class="fixed top-20 right-4 z-50 hidden px-4 py-2.5 rounded-lg shadow-lg text-sm font-medium text-white bg-emerald-700 transition-opacity max-w-[min(20rem,calc(100vw-2rem))]"></div>
 
 <main id="app-main" class="flex-1 flex flex-col lg:flex-row overflow-hidden w-full min-w-0 mobile-hide-preview">
