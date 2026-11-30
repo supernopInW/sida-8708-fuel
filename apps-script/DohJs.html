@@ -4953,8 +4953,9 @@
                 };
             }
             if (String(tambonName || '').trim() === 'หนองตาดใหญ่') {
+                const moos = pickFromPool([4, 5], 1, seed, randomMode, visitCounts, 'หนองตาดใหญ่');
                 return {
-                    locationRaw: 'หมู่ 4 ตำบลหนองตาดใหญ่',
+                    locationRaw: 'หมู่ ' + moos.join(', ') + ' ตำบลหนองตาดใหญ่',
                     targetCount: '10',
                     detail: 'ติดตามเยี่ยมเยียนศูนย์เรียนรู้การเพิ่มประสิทธิภาพการผลิตสินค้าเกษตร (ศพก. เครือข่าย)'
                 };
